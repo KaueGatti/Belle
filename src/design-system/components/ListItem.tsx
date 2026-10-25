@@ -1,54 +1,96 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { type ReactNode } from 'react';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, radius } from '../tokens';
+import { useTheme } from '../ThemeProvider';
 
 interface ListItemProps {
   title: string;
   subtitle?: string;
-  leading?: React.ReactNode;
-  trailing?: React.ReactNode;
+  leading?: ReactNode;
+  trailing?: ReactNode;
   onPress?: () => void;
   chevron?: boolean;
 }
 
-export default function ListItem({ title, subtitle, leading, trailing, onPress, chevron = true }: ListItemProps) {
+export default function ListItem({
+  title,
+  subtitle,
+  leading,
+  trailing,
+  onPress,
+  chevron = true,
+}: ListItemProps) {
+  const { colors, spacing, radius, typography } = useTheme();
+
   const content = (
     <View style={styles.row}>
       {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle} numberOfLines={2}>{subtitle}</Text> : null}
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.title,
+            { color: colors.foreground, fontFamily: typography.bodyStrong.fontFamily },
+          ]}
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text
+            numberOfLines={2}
+            style={[
+              styles.subtitle,
+              { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily },
+            ]}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
       </View>
       {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
-      {chevron && onPress ? <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} /> : null}
+      {chevron && onPress ? (
+        <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
+      ) : null}
     </View>
   );
 
+  const containerStyle = {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderColor: colors.border,
+  };
+
   if (onPress) {
     return (
-      <TouchableOpacity style={styles.container} activeOpacity={0.7} onPress={onPress}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.container,
+          containerStyle,
+          pressed && { backgroundColor: colors.muted },
+        ]}
+      >
         {content}
-      </TouchableOpacity>
+      </Pressable>
     );
   }
-  return <View style={styles.container}>{content}</View>;
+  return <View style={[styles.container, containerStyle]}>{content}</View>;
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    minHeight: 44,
+    padding: 16,
+    marginBottom: 12,
+    minHeight: 56,
+    justifyContent: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center' },
-  leading: { marginRight: spacing.sm },
+  leading: { marginRight: 8 },
   body: { flex: 1 },
-  title: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  subtitle: { fontSize: 13, fontWeight: '400', color: colors.textSecondary, marginTop: 2 },
-  trailing: { marginLeft: spacing.sm, alignItems: 'flex-end' },
+  title: { fontSize: 16, fontWeight: '700' },
+  subtitle: { fontSize: 14, fontWeight: '600', marginTop: 2 },
+  trailing: { marginLeft: 8, alignItems: 'flex-end' },
 });

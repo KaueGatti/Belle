@@ -1,20 +1,38 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors, spacing } from '../tokens';
+import { useTheme } from '../ThemeProvider';
 
 interface HeaderProps {
   title: string;
   subtitle?: string;
-  right?: React.ReactNode;
+  right?: ReactNode;
 }
 
 export default function Header({ title, subtitle, right }: HeaderProps) {
+  const { colors, spacing, typography } = useTheme();
+
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        <View style={styles.left}>
+          <Text
+            style={[
+              styles.title,
+              { color: colors.foreground, fontFamily: typography.title.fontFamily },
+            ]}
+          >
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text
+              style={[
+                styles.subtitle,
+                { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily },
+              ]}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
         {right ? <View style={styles.right}>{right}</View> : null}
       </View>
@@ -23,9 +41,10 @@ export default function Header({ title, subtitle, right }: HeaderProps) {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm },
+  wrapper: { paddingTop: 8, paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  title: { fontSize: 22, fontWeight: '700', color: colors.textPrimary },
-  subtitle: { fontSize: 13, fontWeight: '400', color: colors.textSecondary, marginTop: 2 },
-  right: { marginLeft: spacing.sm },
+  left: { flex: 1 },
+  title: { fontSize: 22, fontWeight: '700' },
+  subtitle: { fontSize: 14, fontWeight: '600', marginTop: 2 },
+  right: { marginLeft: 8 },
 });
