@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef, useState } from 'react';
+﻿import React, { useMemo, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import PeriodFilter from '../components/PeriodFilter';
 import { useData } from '../context/DataContext';
 import { colors, spacing, radius } from '../theme/colors';
 import { formatCurrency, formatDateShortWeekday, todayISO, contaInPeriodo } from '../utils/format';
+import { StatusChip } from '../design-system';
 
 export default function DashboardScreen({ navigation }) {
   const { contas, agendamentos, clientes, getCliente, formatAgendamentoServicos } = useData();
@@ -62,8 +63,10 @@ export default function DashboardScreen({ navigation }) {
               </View>
               <TouchableOpacity
                 style={styles.settingsBtn}
-                onPress={() => navigation.navigate('Configuracoes')}
+                onPress={() => navigation.navigate('Configurações')}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Configurações"
               >
                 <Ionicons name="settings-outline" size={22} color={colors.textInverse} />
               </TouchableOpacity>
@@ -75,75 +78,60 @@ export default function DashboardScreen({ navigation }) {
               <View style={styles.heroDivider} />
               <HeroStat label="Saldo" value={formatCurrency(resumo.saldo)} />
             </View>
+            <View style={styles.periodoWrap}>
+              <PeriodFilter value={periodo} onChange={setPeriodo} />
+            </View>
           </LinearGradient>
         </Animated.View>
 
-        <View style={styles.periodoWrap}>
-          <PeriodFilter value={periodo} onChange={setPeriodo} />
-        </View>
-
         <View style={styles.quickRow}>
-          <QuickStat icon="people-outline" value={clientes.length} label="Clientes" />
-          <QuickStat icon="today-outline" value={agendamentosHoje} label="Hoje" />
-          <QuickStat
-            icon="list-outline"
-            value={contas.filter((c) => c.status === 'pendente').length}
-            label="Pendências"
-          />
+          <QuickStat icon="people-outline" label="Clientes" value={clientes.length} />
+          <QuickStat icon="calendar-outline" label="Hoje" value={agendamentosHoje} />
+          <QuickStat icon="time-outline" label="Pendências" value={contas.filter((c) => c.status === 'pendente').length} />
         </View>
 
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleWrap}>
-            <LinearGradient
-              colors={[colors.primary, colors.accent]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.sectionDot}
-            />
+            <View style={[styles.sectionDot, { backgroundColor: colors.primary }]} />
             <Text style={styles.sectionTitle}>Próximos agendamentos</Text>
           </View>
-          <TouchableOpacity onPress={() => navigation.navigate('AgendaTab')}>
-            <Text style={styles.sectionLink}>Ver agenda</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Agenda')} accessibilityRole="button">
+            <Text style={styles.sectionLink}>Ver todos</Text>
           </TouchableOpacity>
         </View>
 
         {proximos.length === 0 ? (
           <EmptyState
             icon="calendar-outline"
-            title="Nenhum agendamento futuro"
-            subtitle="Adicione um novo agendamento na aba Agenda"
+            title="Nenhum agendamento próximo"
+            subtitle="Toque no botão + para agendar um horário"
           />
         ) : (
-          proximos.map((a) => {
-            const cliente = getCliente(a.clienteId);
+          proximos.map((agendamento) => {
+            const cliente = getCliente(agendamento.clienteId);
             return (
               <TouchableOpacity
-                key={a.id}
+                key={agendamento.id}
+                style={styles.agendamentoCard}
                 activeOpacity={0.7}
-                onPress={() =>
-                  navigation.navigate('AgendaTab', {
-                    screen: 'AgendamentoForm',
-                    params: { agendamentoId: a.id },
-                    initial: false,
-                  })
-                }
+                onPress={() => navigation.navigate('Agenda')}
+                accessibilityRole="button"
               >
-                <Card style={styles.agendamentoCard}>
-                  <LinearGradient
-                    colors={[colors.primary, colors.accent]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.agendamentoDate}
-                  >
-                    <Text style={styles.agendamentoDateData}>{formatDateShortWeekday(a.data)}</Text>
-                    <Text style={styles.agendamentoDateText}>{a.hora}</Text>
-                  </LinearGradient>
-                  <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                    <Text style={styles.agendamentoCliente}>{cliente ? cliente.nome : 'Cliente removido'}</Text>
-                    <Text style={styles.agendamentoServico}>{formatAgendamentoServicos(a)}</Text>
-                  </View>
-                  <Text style={styles.agendamentoValor}>{formatCurrency(a.valor)}</Text>
-                </Card>
+                <View style={styles.agendamentoDate}>
+                  <Text style={styles.agendamentoDateData}>{formatDateShortWeekday(agendamento.data).split(' ')[0]}</Text>
+                  <Text style={styles.agendamentoDateText}>{agendamento.hora}</Text>
+                </View>
+                <View style={{ flex: 1, marginLeft: spacing.sm }}>
+                  <Text style={styles.agendamentoCliente} numberOfLines={1}>{cliente ? cliente.nome : 'Cliente removido'}</Text>
+                  <Text style={styles.agendamentoServico} numberOfLines={1}>
+                    {formatAgendamentoServicos(agendamento)}
+                    {agendamento.duracao ? ` • ${agendamento.duracao} min` : ''}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.agendamentoValor}>{formatCurrency(agendamento.valor)}</Text>
+                  <StatusChip status={agendamento.status} />
+                </View>
               </TouchableOpacity>
             );
           })
@@ -162,105 +150,49 @@ function HeroStat({ label, value }) {
   );
 }
 
-function QuickStat({ icon, value, label }) {
+function QuickStat({ icon, label, value }) {
   return (
-    <View style={styles.quickStat}>
-      <LinearGradient
-        colors={[colors.primaryLight, colors.surfaceAlt]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.quickIconWrap}
-      >
+    <Card style={styles.quickStat}>
+      <LinearGradient colors={[colors.primaryLight, colors.surfaceAlt]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.quickIconWrap}>
         <Ionicons name={icon} size={18} color={colors.primary} />
       </LinearGradient>
       <Text style={styles.quickValue}>{value}</Text>
       <Text style={styles.quickLabel}>{label}</Text>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   content: { padding: spacing.md, paddingBottom: 100 },
-  hero: {
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 12,
-    elevation: 8,
-  },
+  hero: { borderRadius: radius.lg, padding: spacing.lg, shadowColor: colors.primary, shadowOpacity: 0.3, shadowOffset: { width: 0, height: 6 }, shadowRadius: 12, elevation: 8 },
   heroHeader: { flexDirection: 'row', alignItems: 'center' },
-  settingsBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginLeft: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
+  settingsBtn: { width: 44, height: 44, borderRadius: 22, marginLeft: spacing.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.2)' },
   heroGreeting: { fontSize: 24, fontWeight: '800', color: colors.textInverse },
   heroSub: { fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  heroStats: {
-    flexDirection: 'row',
-    marginTop: spacing.lg,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.25)',
-  },
+  heroStats: { flexDirection: 'row', marginTop: spacing.lg, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.25)' },
   heroStat: { flex: 1, alignItems: 'center' },
   heroStatLabel: { fontSize: 11, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
   heroStatValue: { fontSize: 15, fontWeight: '800', color: colors.textInverse, marginTop: 3 },
   heroDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.3)' },
   periodoWrap: { marginTop: spacing.md },
-  quickRow: { flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm },  quickStat: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-  },
-  quickIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
+  quickRow: { flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm },
+  quickStat: { flex: 1, borderWidth: 0, alignItems: 'center', paddingVertical: spacing.md },
+  quickIconWrap: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   quickValue: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
   quickLabel: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.sm },
   sectionTitleWrap: { flexDirection: 'row', alignItems: 'center' },
   sectionDot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
   sectionLink: { fontSize: 13, fontWeight: '600', color: colors.primary },
-  agendamentoCard: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
-  agendamentoDate: {
-    minWidth: 84,
-    flexShrink: 0,
-    borderRadius: radius.sm,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  agendamentoDateData: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  agendamentoDateText: { fontWeight: '800', color: colors.textInverse, fontSize: 15, marginTop: 2 },
+  agendamentoCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.md, marginBottom: spacing.sm },
+  agendamentoDate: { minWidth: 56, borderRadius: radius.sm, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight },
+  agendamentoDateData: { color: colors.primaryDark, fontSize: 10, fontWeight: '700' },
+  agendamentoDateText: { fontWeight: '800', color: colors.primaryDark, fontSize: 15, marginTop: 2 },
   agendamentoCliente: { fontWeight: '700', color: colors.textPrimary, fontSize: 14 },
   agendamentoServico: { color: colors.textSecondary, fontSize: 12, marginTop: 1 },
-  agendamentoValor: { fontWeight: '700', color: colors.textPrimary },
+  agendamentoValor: { fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
 });
+
+
+
