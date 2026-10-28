@@ -2,14 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Switch, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import Screen from '../components/Screen';
-import Card from '../components/Card';
-import Button from '../components/Button';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { useSync } from '../context/SyncContext';
-import { colors, spacing, radius } from '../theme/colors';
+import { Button, Card, Screen, useTheme } from '../design-system';
 import { exportarBackup, salvarBackupNoDispositivo, aplicarBackup, lerArquivoBackup } from '../utils/backup';
 import {
   ensurePermissions,
@@ -44,6 +41,10 @@ function formatTrigger(trigger) {
 }
 
 export default function SettingsScreen() {
+  const theme = useTheme();
+  const { spacing, radius, typography } = theme;
+  const colors = theme.colors;
+  const styles = createStyles({ colors, spacing, radius, typography });
   const { agendamentos, clientes, servicos, restoreSnapshot } = useData();
   const { showToast } = useToast();
   const { user, signInWithGoogle, signOut } = useAuth();
@@ -231,7 +232,7 @@ export default function SettingsScreen() {
             <>
               <View style={styles.diagRow}>
                 <Text style={styles.diagLabel}>Conta</Text>
-                <Text style={[styles.diagValue, { maxWidth: 180 }]} numberOfLines={1}>
+                <Text style={[styles.diagValue, { maxWidth: '65%' }]} numberOfLines={1}>
                   {user.email || user.id}
                 </Text>
               </View>
@@ -246,8 +247,8 @@ export default function SettingsScreen() {
                 </Text>
               </View>
               {ultimoErro ? (
-                <View style={[styles.pendingBox, { backgroundColor: colors.dangerLight }]}>
-                  <Text style={[styles.pendingText, { color: colors.danger }]} numberOfLines={2}>
+                <View style={[styles.pendingBox, { backgroundColor: colors.destructiveSoft }]}>
+                  <Text style={[styles.pendingText, { color: colors.destructive }]} numberOfLines={2}>
                     Erro: {ultimoErro}
                   </Text>
                 </View>
@@ -263,7 +264,7 @@ export default function SettingsScreen() {
                 />
                 <Button
                   title="Sair"
-                  variant="danger"
+                  variant="destructive"
                   onPress={handleSair}
                   style={{ flex: 1 }}
                 />
@@ -273,7 +274,7 @@ export default function SettingsScreen() {
             <View style={{ marginTop: spacing.md }}>
               <Button
                 title="Entrar com Google"
-                icon={<Ionicons name="logo-google" size={18} color={colors.textInverse} />}
+                icon={<Ionicons name="logo-google" size={18} color={colors.primaryForeground} />}
                 onPress={handleLogin}
                 loading={entrando}
               />
@@ -297,8 +298,11 @@ export default function SettingsScreen() {
               value={enabled === true}
               onValueChange={toggle}
               disabled={enabled === null}
-              trackColor={{ false: colors.border, true: colors.primaryLight }}
-              thumbColor={enabled === true ? colors.primary : '#fff'}
+              trackColor={{ false: colors.border, true: colors.primarySoft }}
+              thumbColor={enabled === true ? colors.primary : colors.primaryForeground}
+              accessibilityLabel="Notificações"
+              accessibilityRole="switch"
+              accessibilityState={{ checked: enabled === true, disabled: enabled === null }}
             />
           </View>
         </Card>
@@ -313,7 +317,7 @@ export default function SettingsScreen() {
                 styles.diagValue,
                 {
                   color:
-                    permGranted === null ? colors.textSecondary : permGranted ? colors.success : colors.danger,
+                    permGranted === null ? colors.mutedForeground : permGranted ? colors.success : colors.destructive,
                 },
               ]}
             >
@@ -382,7 +386,7 @@ export default function SettingsScreen() {
             />
             <Button
               title="Salvar no celular"
-              icon={<Ionicons name="download-outline" size={18} color={colors.textInverse} />}
+              icon={<Ionicons name="download-outline" size={18} color={colors.primaryForeground} />}
               onPress={handleSalvar}
               loading={exportando}
               style={{ flex: 1 }}
@@ -404,50 +408,52 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { padding: spacing.md, paddingBottom: 60 },
-  card: { marginTop: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.sm,
-  },
-  title: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  subtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 3, lineHeight: 17 },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
-  diagRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  diagLabel: { fontSize: 13, color: colors.textSecondary },
-  diagValue: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-  scheduledList: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  scheduledItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  scheduledTitle: { flex: 1, fontSize: 12, color: colors.textPrimary, marginRight: spacing.sm },
-  scheduledTime: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
-  scheduledMore: { fontSize: 11, color: colors.textSecondary, marginTop: 4 },
-  diagActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  pendingBox: {
-    backgroundColor: colors.warningLight,
-    borderRadius: radius.md,
-    padding: spacing.sm + 2,
-  },
-  pendingText: { fontSize: 12, color: colors.warning, lineHeight: 17 },
-});
+function createStyles({ colors, spacing, radius, typography }) {
+  return StyleSheet.create({
+    content: { padding: spacing.lg, paddingBottom: spacing.giant },
+    card: { marginTop: spacing.lg },
+    row: { flexDirection: 'row', alignItems: 'center' },
+    iconWrap: {
+      width: spacing.huge,
+      height: spacing.huge,
+      borderRadius: radius.full,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.md,
+    },
+    title: { ...typography.bodyStrong, color: colors.foreground },
+    subtitle: { ...typography.micro, color: colors.mutedForeground, marginTop: spacing.xs },
+    cardTitle: { ...typography.bodyStrong, color: colors.foreground, marginBottom: spacing.sm },
+    diagRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      minHeight: 48,
+    },
+    diagLabel: { ...typography.caption, color: colors.mutedForeground },
+    diagValue: { ...typography.caption, color: colors.foreground },
+    scheduledList: {
+      backgroundColor: colors.muted,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      marginTop: spacing.sm,
+    },
+    scheduledItem: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      minHeight: 40,
+    },
+    scheduledTitle: { ...typography.micro, flex: 1, color: colors.foreground, marginRight: spacing.sm },
+    scheduledTime: { ...typography.micro, color: colors.mutedForeground },
+    scheduledMore: { ...typography.micro, color: colors.mutedForeground, marginTop: spacing.xs },
+    diagActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
+    pendingBox: {
+      backgroundColor: colors.warningSoft,
+      borderRadius: radius.md,
+      padding: spacing.md,
+    },
+    pendingText: { ...typography.micro, color: colors.warning },
+  });
+}
