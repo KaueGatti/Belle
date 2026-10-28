@@ -2,17 +2,18 @@ import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Screen from '../components/Screen';
+import Screen from '../design-system/components/Screen';
 import SelectField from '../components/SelectField';
 import Input from '../components/Input';
-import Button from '../components/Button';
-import Card from '../components/Card';
-import DateField from '../components/DateField';
-import EmptyState from '../components/EmptyState';
+import Button from '../design-system/components/Button';
+import Card from '../design-system/components/Card';
+import DateField from '../design-system/components/DateField';
+import EmptyState from '../design-system/components/EmptyState';
 import CheckboxStepper from '../components/CheckboxStepper';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
-import { colors, spacing } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
+import { spacing, radius, type ThemeColors } from '../design-system/tokens';
 import { formatCurrency, maskCurrencyInput, parseCurrencyInput, todayISO } from '../utils/format';
 import type { StackParamList } from '../types/navigation';
 import type { ProdutoItem } from '../types/entities';
@@ -23,6 +24,8 @@ export default function VendaProdutoScreen({ route, navigation }: Props) {
   const { clienteId: clientePreset } = route.params || {};
   const { clientes, produtos, venderProduto } = useData();
   const { showToast } = useToast();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [clienteId, setClienteId] = useState(clientePreset || null);
   const [qtds, setQtds] = useState<Partial<Record<string, number>>>({});
@@ -123,7 +126,7 @@ export default function VendaProdutoScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}>
         {!clientePreset ? (
           <>
             <SelectField
@@ -138,8 +141,10 @@ export default function VendaProdutoScreen({ route, navigation }: Props) {
           </>
         ) : (
           <Card style={styles.presetCard}>
-            <Ionicons name="person-outline" size={18} color={colors.primary} />
-            <Text style={styles.presetText}>{clientes.find((c) => c.id === clienteId)?.nome || 'Cliente'}</Text>
+            <View style={styles.presetRow}>
+              <Ionicons name="person-outline" size={18} color={colors.primary} />
+              <Text style={styles.presetText}>{clientes.find((c) => c.id === clienteId)?.nome || 'Cliente'}</Text>
+            </View>
           </Card>
         )}
 
@@ -204,27 +209,59 @@ export default function VendaProdutoScreen({ route, navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  presetCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-    backgroundColor: colors.primaryLight,
-    borderColor: colors.primaryLight,
-  },
-  presetText: { marginLeft: spacing.sm, fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  erroText: { color: colors.danger, fontSize: 12, marginTop: -8, marginBottom: spacing.sm },
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6, marginTop: 4 },
-  resumoCard: { marginTop: spacing.sm, backgroundColor: colors.surfaceAlt, borderColor: colors.surfaceAlt },
-  resumoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
-  resumoLabel: { fontSize: 13, color: colors.textSecondary },
-  resumoTotal: { fontSize: 16, fontWeight: '700', color: colors.primary },
-  resumoObs: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-    backgroundColor: colors.surface,
-    borderRadius: 10,
-    padding: spacing.sm,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    presetCard: {
+      marginBottom: spacing.lg,
+      backgroundColor: colors.primarySoft,
+      borderColor: colors.primarySoft,
+    },
+    presetRow: { flexDirection: 'row', alignItems: 'center' },
+    presetText: {
+      marginLeft: spacing.sm,
+      fontSize: 16,
+      lineHeight: 22,
+      fontWeight: '700',
+      color: colors.foreground,
+    },
+    erroText: {
+      color: colors.destructive,
+      fontSize: 13,
+      lineHeight: 18,
+      marginTop: -spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    label: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: '700',
+      color: colors.foreground,
+      marginBottom: spacing.sm,
+      marginTop: spacing.xs,
+    },
+    resumoCard: {
+      marginTop: spacing.md,
+      backgroundColor: colors.muted,
+      borderColor: colors.border,
+    },
+    resumoRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: spacing.xs,
+    },
+    resumoLabel: { fontSize: 14, color: colors.mutedForeground },
+    resumoTotal: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: colors.primaryText },
+    resumoObs: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.mutedForeground,
+      marginTop: spacing.sm,
+      backgroundColor: colors.card,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+    },
+  });
+}

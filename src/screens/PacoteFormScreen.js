@@ -1,18 +1,21 @@
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Alert, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Screen from '../components/Screen';
+import Screen from '../design-system/components/Screen';
 import Input from '../components/Input';
-import Button from '../components/Button';
+import Button from '../design-system/components/Button';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
-import { colors, spacing, radius } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
+import { spacing, radius } from '../design-system/tokens';
 import { formatCurrency, maskCurrency, maskCurrencyInput, parseCurrencyInput } from '../utils/format';
 
 export default function PacoteFormScreen({ route, navigation }) {
   const { pacoteId } = route.params || {};
   const { servicos, getPacote, addPacote, updatePacote, deletePacote, pacoteUsadoCount } = useData();
   const { showToast } = useToast();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const existente = pacoteId ? getPacote(pacoteId) : null;
 
   const [nome, setNome] = useState(existente?.nome || '');
@@ -94,7 +97,7 @@ export default function PacoteFormScreen({ route, navigation }) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}>
         <Input
           label="Nome do pacote"
           required
@@ -128,7 +131,7 @@ export default function PacoteFormScreen({ route, navigation }) {
               <View key={s.id} style={[styles.item, ativo && styles.itemAtivo]}>
                 <TouchableOpacity style={styles.itemMain} onPress={() => toggleServico(s.id)} activeOpacity={0.7}>
                   <View style={[styles.check, ativo && styles.checkAtivo]}>
-                    {ativo ? <Ionicons name="checkmark" size={16} color={colors.textInverse} /> : null}
+                    {ativo ? <Ionicons name="checkmark" size={16} color={colors.primaryForeground} /> : null}
                   </View>
                   <View style={{ flex: 1, marginLeft: spacing.sm }}>
                     <Text style={styles.itemNome}>{s.nome}</Text>
@@ -167,62 +170,73 @@ export default function PacoteFormScreen({ route, navigation }) {
 
         <Button title="Salvar" onPress={handleSalvar} style={{ marginTop: spacing.sm }} />
         {existente ? (
-          <Button title="Excluir Pacote" variant="danger" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
+          <Button title="Excluir Pacote" variant="destructive" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
         ) : null}
       </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6, marginTop: 4 },
-  semServicos: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  semServicosText: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },
-  item: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  itemAtivo: { borderColor: colors.primary, backgroundColor: colors.primaryLight + '33' },
-  itemMain: { flexDirection: 'row', alignItems: 'center' },
-  check: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkAtivo: { backgroundColor: colors.primary, borderColor: colors.primary },
-  itemNome: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  itemPreco: { fontSize: 14, fontWeight: '700', color: colors.primary },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  stepperBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepperQtd: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  erroText: { color: colors.danger, fontSize: 12, marginTop: -4, marginBottom: spacing.sm },
-});
+function createStyles(colors) {
+  return StyleSheet.create({
+    label: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: '700',
+      color: colors.foreground,
+      marginBottom: spacing.sm,
+      marginTop: spacing.xs,
+    },
+    semServicos: {
+      backgroundColor: colors.muted,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+      marginBottom: spacing.md,
+    },
+    semServicosText: { color: colors.mutedForeground, fontSize: 14, lineHeight: 20 },
+    item: {
+      backgroundColor: colors.card,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+      marginBottom: spacing.sm,
+    },
+    itemAtivo: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+    itemMain: { flexDirection: 'row', alignItems: 'center' },
+    check: {
+      width: 24,
+      height: 24,
+      borderRadius: radius.full,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkAtivo: { backgroundColor: colors.primary, borderColor: colors.primary },
+    itemNome: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: colors.foreground },
+    itemPreco: { fontSize: 14, fontWeight: '700', color: colors.primaryText },
+    stepper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: spacing.md,
+      paddingTop: spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    stepperBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.md,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stepperQtd: { fontSize: 16, fontWeight: '700', color: colors.foreground },
+    erroText: { color: colors.destructive, fontSize: 13, lineHeight: 18, marginTop: -4, marginBottom: spacing.sm },
+  });
+}

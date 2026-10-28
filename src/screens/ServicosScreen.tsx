@@ -2,12 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Screen from '../components/Screen';
-import EmptyState from '../components/EmptyState';
+import Screen from '../design-system/components/Screen';
+import EmptyState from '../design-system/components/EmptyState';
 import Fab from '../components/Fab';
 import SegmentedControl from '../components/SegmentedControl';
 import { useData } from '../context/DataContext';
-import { colors, spacing, radius } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
+import { spacing, radius, type ThemeColors } from '../design-system/tokens';
 import { formatCurrency } from '../utils/format';
 import type { StackParamList } from '../types/navigation';
 import type { Pacote } from '../types/entities';
@@ -18,6 +19,8 @@ type Modo = 'servicos' | 'pacotes' | 'produtos';
 
 export default function ServicosScreen({ route, navigation }: Props) {
   const { servicos, pacotes, produtos, agendamentos, pacoteUsadoCount, produtoUsadoCount } = useData();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [modo, setModo] = useState<Modo>(route.params?.modo || 'servicos');
 
   const listaServicos = useMemo(() => {
@@ -194,33 +197,42 @@ export default function ServicosScreen({ route, navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
-  subtitle: { fontSize: 13, color: colors.textSecondary, marginBottom: spacing.sm },
-  toggle: { marginBottom: spacing.sm },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  sellBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: spacing.sm,
-    backgroundColor: colors.primaryLight,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  sellText: { fontSize: 12, fontWeight: '700', color: colors.primary, marginLeft: 4 },
-  icone: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
-  nome: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  meta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  preco: { fontSize: 14, fontWeight: '700', color: colors.primary },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.mutedForeground, marginBottom: spacing.md },
+    toggle: { marginBottom: spacing.sm },
+    item: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+      marginBottom: spacing.sm,
+    },
+    itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+    sellBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginLeft: spacing.sm,
+      backgroundColor: colors.primarySoft,
+      borderRadius: radius.full,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    sellText: { fontSize: 13, fontWeight: '700', color: colors.primaryText, marginLeft: spacing.xs },
+    icone: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.md,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    nome: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: colors.foreground },
+    meta: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground, marginTop: 2 },
+    preco: { fontSize: 14, fontWeight: '700', color: colors.primaryText, marginLeft: spacing.sm },
+  });
+}

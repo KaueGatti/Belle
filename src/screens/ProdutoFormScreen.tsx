@@ -1,12 +1,12 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { ScrollView, Alert } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Screen from '../components/Screen';
+import Screen from '../design-system/components/Screen';
 import Input from '../components/Input';
-import Button from '../components/Button';
+import Button from '../design-system/components/Button';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
-import { colors, spacing } from '../theme/colors';
+import { spacing } from '../design-system/tokens';
 import { maskCurrency, maskCurrencyInput, parseCurrencyInput } from '../utils/format';
 import type { StackParamList } from '../types/navigation';
 
@@ -79,7 +79,7 @@ export default function ProdutoFormScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}>
         <Input
           label="Nome"
           required
@@ -113,7 +113,7 @@ export default function ProdutoFormScreen({ route, navigation }: Props) {
 
         <Button title="Salvar" onPress={handleSalvar} style={{ marginTop: spacing.sm }} />
         {existente ? (
-          <Button title="Excluir Produto" variant="danger" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
+          <Button title="Excluir Produto" variant="destructive" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
         ) : null}
       </ScrollView>
     </Screen>
