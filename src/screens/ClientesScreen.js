@@ -1,15 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Screen from '../components/Screen';
-import Input from '../components/Input';
-import EmptyState from '../components/EmptyState';
-import Fab from '../components/Fab';
+import { EmptyState, Screen, useTheme } from '../design-system';
 import { useData } from '../context/DataContext';
-import { colors, spacing, radius } from '../theme/colors';
 
 export default function ClientesScreen({ navigation }) {
   const { clientes } = useData();
+  const { colors, radius, shadows, spacing, typography } = useTheme();
   const [busca, setBusca] = useState('');
 
   const filtrados = useMemo(() => {
@@ -23,19 +20,35 @@ export default function ClientesScreen({ navigation }) {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Input
-          placeholder="Buscar por nome ou telefone"
-          value={busca}
-          onChangeText={setBusca}
-          style={{ marginBottom: 0 }}
-        />
+      <View style={[styles.header, { paddingHorizontal: spacing.lg, paddingTop: spacing.sm }]}>
+        <View
+          style={[
+            styles.search,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderRadius: radius.md,
+              paddingHorizontal: spacing.md,
+            },
+          ]}
+        >
+          <Ionicons name="search-outline" size={20} color={colors.mutedForeground} />
+          <TextInput
+            accessibilityLabel="Buscar por nome ou telefone"
+            value={busca}
+            onChangeText={setBusca}
+            placeholder="Buscar por nome ou telefone"
+            placeholderTextColor={colors.mutedForeground}
+            style={[styles.searchInput, typography.body, { color: colors.foreground }]}
+          />
+        </View>
       </View>
 
       <FlatList
         data={filtrados}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ padding: spacing.md, paddingBottom: 100 }}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}
+        showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <EmptyState
             icon="people-outline"
@@ -44,49 +57,76 @@ export default function ClientesScreen({ navigation }) {
           />
         }
         renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.item}
-            activeOpacity={0.7}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Abrir cliente ${item.nome}`}
+            style={({ pressed }) => [
+              styles.item,
+              {
+                backgroundColor: pressed ? colors.muted : colors.card,
+                borderColor: colors.border,
+                borderRadius: radius.lg,
+                padding: spacing.lg,
+                marginBottom: spacing.sm,
+              },
+            ]}
             onPress={() => navigation.navigate('ClienteConsulta', { clienteId: item.id })}
           >
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{item.nome.charAt(0).toUpperCase()}</Text>
+            <View style={[styles.avatar, { backgroundColor: colors.primarySoft, borderRadius: radius.full }]}>
+              <Text style={[styles.avatarText, typography.subtitle, { color: colors.primaryText }]}>
+                {item.nome.charAt(0).toUpperCase()}
+              </Text>
             </View>
-            <View style={{ flex: 1, marginLeft: spacing.sm }}>
-              <Text style={styles.nome}>{item.nome}</Text>
-              {item.telefone ? <Text style={styles.telefone}>{item.telefone}</Text> : null}
+            <View style={[styles.itemBody, { marginLeft: spacing.md }]}>
+              <Text style={[styles.nome, typography.bodyStrong, { color: colors.foreground }]}>{item.nome}</Text>
+              {item.telefone ? (
+                <Text style={[styles.telefone, typography.caption, { color: colors.mutedForeground }]}>
+                  {item.telefone}
+                </Text>
+              ) : null}
             </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
-          </TouchableOpacity>
+            <Ionicons name="chevron-forward" size={20} color={colors.mutedForeground} />
+          </Pressable>
         )}
       />
 
-      <Fab onPress={() => navigation.navigate('ClienteForm', { clienteId: null })} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Cadastrar cliente"
+        onPress={() => navigation.navigate('ClienteForm', { clienteId: null })}
+        style={({ pressed }) => [
+          styles.fab,
+          shadows.elevated,
+          {
+            backgroundColor: pressed ? colors.primaryPressed : colors.primary,
+            borderRadius: radius.full,
+            right: spacing.xl,
+            bottom: spacing.xl,
+          },
+        ]}
+      >
+        <Ionicons name="add" size={28} color={colors.primaryForeground} />
+      </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.primaryLight,
+  header: { paddingBottom: 4 },
+  search: { minHeight: 48, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  searchInput: { flex: 1, minHeight: 48, paddingVertical: 0 },
+  item: { flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
+  avatar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontWeight: '800' },
+  itemBody: { flex: 1 },
+  nome: { fontWeight: '700' },
+  telefone: { marginTop: 2 },
+  fab: {
+    position: 'absolute',
+    width: 58,
+    height: 58,
     alignItems: 'center',
     justifyContent: 'center',
+    elevation: 8,
   },
-  avatarText: { color: colors.primaryDark, fontWeight: '700', fontSize: 18 },
-  nome: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  telefone: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
 });

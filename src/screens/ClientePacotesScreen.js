@@ -1,13 +1,9 @@
 import React, { useLayoutEffect, useMemo } from 'react';
-import { View, Text, FlatList, TouchableOpacity, Alert, StyleSheet } from 'react-native';
+import { View, Text, FlatList, Pressable, Alert, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Screen from '../components/Screen';
-import Button from '../components/Button';
-import Card from '../components/Card';
-import EmptyState from '../components/EmptyState';
+import { Button, Card, EmptyState, Screen, useTheme } from '../design-system';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
-import { colors, spacing, radius } from '../theme/colors';
 import { formatCurrency, formatDateBR } from '../utils/format';
 
 export default function ClientePacotesScreen({ route, navigation }) {
@@ -22,6 +18,7 @@ export default function ClientePacotesScreen({ route, navigation }) {
     deletePacoteVenda,
   } = useData();
   const { showToast } = useToast();
+  const { colors, radius, spacing, typography } = useTheme();
   const cliente = getCliente(clienteId);
 
   useLayoutEffect(() => {
@@ -58,13 +55,14 @@ export default function ClientePacotesScreen({ route, navigation }) {
       <FlatList
         data={vendas}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}
+        showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <Button
             title="Vender Pacote"
-            icon={<Ionicons name="add" size={18} color={colors.textInverse} />}
+            icon={<Ionicons name="add" size={18} color={colors.primaryForeground} />}
             onPress={() => navigation.navigate('VendaPacote', { clienteId: cliente.id })}
-            style={{ marginBottom: spacing.md }}
+            style={{ marginBottom: spacing.lg }}
           />
         }
         ListEmptyComponent={
@@ -97,37 +95,68 @@ export default function ClientePacotesScreen({ route, navigation }) {
             );
           }
           return (
-            <Card style={styles.card}>
+            <Card style={[styles.card, { marginBottom: spacing.md }]}>
               <View style={styles.cardHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.nome}>{nomePacoteVenda(venda)}</Text>
-                  <Text style={styles.meta}>Vendido em {formatDateBR(venda.vendidoEm)}</Text>
+                <View style={styles.cardBody}>
+                  <Text style={[styles.nome, typography.bodyStrong, { color: colors.foreground }]}>
+                    {nomePacoteVenda(venda)}
+                  </Text>
+                  <Text style={[styles.meta, typography.caption, { color: colors.mutedForeground, marginTop: spacing.xs }]}>
+                    Vendido em {formatDateBR(venda.vendidoEm)}
+                  </Text>
                 </View>
-                <View style={[styles.badge, ativo ? styles.badgeAtivo : styles.badgeEsgotado]}>
-                  <Text style={[styles.badgeText, { color: ativo ? colors.success : colors.textSecondary }]}>
+                <View
+                  style={[
+                    styles.badge,
+                    {
+                      backgroundColor: ativo ? colors.successSoft : colors.muted,
+                      borderRadius: radius.full,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.badgeText, typography.micro, { color: ativo ? colors.success : colors.mutedForeground }]}>
                     {ativo ? `${restante} restante(s)` : 'Esgotado'}
                   </Text>
                 </View>
-                <TouchableOpacity
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Excluir pacote ${nomePacoteVenda(venda)}`}
+                  accessibilityState={{ disabled: !podeExcluir }}
                   onPress={podeExcluir ? excluirVenda : null}
-                  style={[styles.deleteBtn, !podeExcluir && styles.deleteBtnDisabled]}
+                  style={[
+                    styles.deleteBtn,
+                    {
+                      backgroundColor: podeExcluir ? colors.destructiveSoft : colors.muted,
+                      borderRadius: radius.full,
+                      marginLeft: spacing.sm,
+                    },
+                  ]}
                   disabled={!podeExcluir}
-                  activeOpacity={0.7}
                 >
-                  <Ionicons name="trash-outline" size={16} color={podeExcluir ? colors.danger : colors.textSecondary} />
-                </TouchableOpacity>
+                  <Ionicons
+                    name="trash-outline"
+                    size={16}
+                    color={podeExcluir ? colors.destructive : colors.mutedForeground}
+                  />
+                </Pressable>
               </View>
-              <View style={styles.listaItens}>
+              <View style={[styles.listaItens, { marginTop: spacing.md, paddingTop: spacing.md, borderTopColor: colors.border }]}>
                 {resumoVenda(venda) ? (
-                  <Text style={styles.itens}>{resumoVenda(venda)}</Text>
+                  <Text style={[styles.itens, typography.body, { color: colors.foreground }]}>{resumoVenda(venda)}</Text>
                 ) : (
-                  <Text style={styles.itensVazio}>Todos os serviços foram utilizados</Text>
+                  <Text style={[styles.itensVazio, typography.body, { color: colors.mutedForeground }]}>
+                    Todos os serviços foram utilizados
+                  </Text>
                 )}
               </View>
-              <View style={styles.cardFooter}>
-                <Text style={styles.valor}>{formatCurrency(venda.valor)}</Text>
+              <View style={[styles.cardFooter, { marginTop: spacing.md }]}>
+                <Text style={[styles.valor, typography.bodyStrong, { color: colors.primaryText }]}>
+                  {formatCurrency(venda.valor)}
+                </Text>
                 {!podeExcluir ? (
-                  <Text style={styles.usadoText}>Em uso em {usadoCount} agendamento{usadoCount === 1 ? '' : 's'}</Text>
+                  <Text style={[styles.usadoText, typography.micro, { color: colors.mutedForeground }]}>
+                    Em uso em {usadoCount} agendamento{usadoCount === 1 ? '' : 's'}
+                  </Text>
                 ) : null}
               </View>
             </Card>
@@ -139,37 +168,18 @@ export default function ClientePacotesScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: spacing.sm },
+  card: {},
   cardHeader: { flexDirection: 'row', alignItems: 'center' },
-  nome: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  meta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  badgeAtivo: { backgroundColor: colors.successLight },
-  badgeEsgotado: { backgroundColor: colors.surfaceAlt },
-  badgeText: { fontSize: 11, fontWeight: '700' },
-  deleteBtn: {
-    marginLeft: spacing.sm,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.dangerLight,
-  },
-  deleteBtnDisabled: { backgroundColor: colors.surfaceAlt },
-  listaItens: {
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  itens: { fontSize: 13, color: colors.textPrimary, lineHeight: 19 },
-  itensVazio: { fontSize: 13, color: colors.textSecondary, fontStyle: 'italic' },
-  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm },
-  valor: { fontSize: 15, fontWeight: '700', color: colors.primary },
-  usadoText: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
+  cardBody: { flex: 1 },
+  nome: { fontWeight: '700' },
+  meta: {},
+  badge: { paddingHorizontal: 10, paddingVertical: 4 },
+  badgeText: { fontWeight: '700' },
+  deleteBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  listaItens: { borderTopWidth: 1 },
+  itens: { lineHeight: 22 },
+  itensVazio: { fontStyle: 'italic' },
+  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  valor: { fontWeight: '700' },
+  usadoText: { fontWeight: '600' },
 });
