@@ -1,20 +1,27 @@
 import React, { useLayoutEffect, useState } from 'react';
-import { View, Text, ScrollView, Alert, StyleSheet } from 'react-native';
-import Screen from '../components/Screen';
-import Input from '../components/Input';
-import Button from '../components/Button';
-import SelectField from '../components/SelectField';
-import SegmentedControl from '../components/SegmentedControl';
-import DateField from '../components/DateField';
+import {
+  Alert,
+  FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, DateField, Screen, useTheme } from '../design-system';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
-import { colors, spacing } from '../theme/colors';
 import { maskCurrency, maskCurrencyInput, parseCurrencyInput, todayISO } from '../utils/format';
 
 export default function ContaFormScreen({ route, navigation }) {
   const { contaId, tipoPreset } = route.params || {};
   const { getConta, addConta, updateConta, deleteConta, centrosCusto, clientes } = useData();
   const { showToast } = useToast();
+  const { colors, spacing, typography } = useTheme();
   const existente = contaId ? getConta(contaId) : null;
 
   const [tipo, setTipo] = useState(existente?.tipo || tipoPreset || 'receber');
@@ -96,8 +103,12 @@ export default function ContaFormScreen({ route, navigation }) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}>
-        <Text style={styles.label}>Tipo</Text>
+      <ScrollView
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <FieldLabel text="Tipo" />
         <SegmentedControl
           options={[
             { label: 'A Receber', value: 'receber' },
@@ -107,7 +118,7 @@ export default function ContaFormScreen({ route, navigation }) {
           onChange={setTipo}
         />
 
-        <Input
+        <TextField
           label="Descrição"
           required
           value={descricao}
@@ -117,7 +128,7 @@ export default function ContaFormScreen({ route, navigation }) {
           style={{ marginTop: spacing.md }}
         />
 
-        <Input
+        <TextField
           label="Valor"
           required
           value={valorTexto}
@@ -127,7 +138,7 @@ export default function ContaFormScreen({ route, navigation }) {
           error={erros.valor}
         />
 
-        <Input
+        <TextField
           label={`Valor já ${tipo === 'pagar' ? 'pago' : 'recebido'} (pagamento parcial)`}
           value={valorPagoTexto}
           onChangeText={(t) => setValorPagoTexto(maskCurrencyInput(t))}
@@ -138,7 +149,7 @@ export default function ContaFormScreen({ route, navigation }) {
 
         <DateField label="Vencimento" required value={vencimento} onChange={setVencimento} />
 
-        <Text style={styles.label}>Data do {tipo === 'pagar' ? 'pagamento' : 'recebimento'}</Text>
+        <FieldLabel text={`Data do ${tipo === 'pagar' ? 'pagamento' : 'recebimento'}`} />
         <DateField value={dataPagamento} onChange={setDataPagamento} />
 
         <SelectField
@@ -163,7 +174,7 @@ export default function ContaFormScreen({ route, navigation }) {
           />
         ) : null}
 
-        <Text style={styles.label}>Status</Text>
+        <FieldLabel text="Status" />
         <SegmentedControl
           options={[
             { label: 'Pendente', value: 'pendente' },
@@ -175,14 +186,219 @@ export default function ContaFormScreen({ route, navigation }) {
 
         <Button title="Salvar" onPress={handleSalvar} style={{ marginTop: spacing.lg }} />
         {existente ? (
-          <Button title="Excluir Conta" variant="danger" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
+          <Button title="Excluir Conta" variant="destructive" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
         ) : null}
       </ScrollView>
     </Screen>
   );
 }
 
+function FieldLabel({ text }) {
+  const { colors, spacing, typography } = useTheme();
+  return (
+    <Text style={[styles.label, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily, marginBottom: spacing.sm }]}>
+      {text}
+    </Text>
+  );
+}
+
+function TextField({
+  label,
+  required,
+  value,
+  onChangeText,
+  placeholder,
+  error,
+  multiline,
+  keyboardType,
+  style,
+}) {
+  const { colors, radius, spacing, typography } = useTheme();
+  return (
+    <View style={[{ marginBottom: spacing.md }, style]}>
+      {label ? (
+        <Text style={[styles.label, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily, marginBottom: spacing.sm }]}>
+          {label}
+          {required ? <Text style={{ color: colors.destructive }}> *</Text> : null}
+        </Text>
+      ) : null}
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.mutedForeground}
+        multiline={multiline}
+        keyboardType={keyboardType}
+        style={[
+          styles.input,
+          {
+            backgroundColor: colors.card,
+            borderColor: error ? colors.destructive : colors.border,
+            borderRadius: radius.md,
+            color: colors.foreground,
+            fontFamily: typography.body.fontFamily,
+          },
+          multiline && styles.multiline,
+        ]}
+      />
+      {error ? (
+        <Text style={[styles.error, { color: colors.destructive, fontFamily: typography.micro.fontFamily }]}>{error}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+function SegmentedControl({ options, value, onChange }) {
+  const { colors, radius, spacing, typography } = useTheme();
+  return (
+    <View style={[styles.segmented, { backgroundColor: colors.muted, borderRadius: radius.md }]}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <TouchableOpacity
+            key={String(option.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            style={[
+              styles.segment,
+              {
+                backgroundColor: active ? colors.card : 'transparent',
+                borderColor: active ? colors.border : 'transparent',
+                borderRadius: radius.sm,
+              },
+            ]}
+            onPress={() => onChange(option.value)}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                {
+                  color: active ? colors.primaryText : colors.mutedForeground,
+                  fontFamily: typography.caption.fontFamily,
+                },
+              ]}
+            >
+              {option.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+function SelectField({
+  label,
+  value,
+  options,
+  onSelect,
+  placeholder = 'Selecionar',
+  required = false,
+  emptyMessage = 'Nenhuma opção disponível',
+}) {
+  const { colors, radius, spacing, typography } = useTheme();
+  const [open, setOpen] = useState(false);
+  const selected = options.find((option) => option.value === value);
+
+  return (
+    <View style={{ marginBottom: spacing.md }}>
+      {label ? (
+        <Text style={[styles.label, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily, marginBottom: spacing.sm }]}>
+          {label}
+          {required ? <Text style={{ color: colors.destructive }}> *</Text> : null}
+        </Text>
+      ) : null}
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.select,
+          {
+            backgroundColor: pressed ? colors.muted : colors.card,
+            borderColor: colors.border,
+            borderRadius: radius.md,
+          },
+        ]}
+        onPress={() => setOpen(true)}
+      >
+        <Text
+          style={[
+            styles.selectText,
+            {
+              color: selected ? colors.foreground : colors.mutedForeground,
+              fontFamily: typography.body.fontFamily,
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {selected ? selected.label : placeholder}
+        </Text>
+        <Ionicons name="chevron-down" size={18} color={colors.mutedForeground} />
+      </TouchableOpacity>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={styles.backdrop}>
+          <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: colors.primary, opacity: 0.55 }]} onPress={() => setOpen(false)} />
+          <Pressable
+            style={[styles.sheet, { backgroundColor: colors.card, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg }]}
+            onPress={() => {}}
+          >
+            <Text style={[styles.sheetTitle, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily, marginBottom: spacing.md }]}>
+              {label || 'Selecione'}
+            </Text>
+            {options.length === 0 ? (
+              <Text style={[styles.emptyText, { color: colors.mutedForeground, fontFamily: typography.body.fontFamily }]}>{emptyMessage}</Text>
+            ) : (
+              <FlatList
+                data={options}
+                keyExtractor={(item) => String(item.value)}
+                style={{ maxHeight: 340 }}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[styles.option, { borderBottomColor: colors.border }]}
+                    onPress={() => {
+                      onSelect(item.value);
+                      setOpen(false);
+                    }}
+                  >
+                    <Text style={[styles.optionText, { color: item.value === value ? colors.primaryText : colors.foreground, fontFamily: typography.body.fontFamily }]}>
+                      {item.label}
+                    </Text>
+                    {item.value === value ? <Ionicons name="checkmark" size={18} color={colors.primaryText} /> : null}
+                  </TouchableOpacity>
+                )}
+              />
+            )}
+            <TouchableOpacity style={{ alignItems: 'center', paddingTop: spacing.md }} onPress={() => setOpen(false)}>
+              <Text style={{ color: colors.primaryText, fontFamily: typography.bodyStrong.fontFamily, fontWeight: '700' }}>Cancelar</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6, marginTop: 4 },
-  erroText: { color: colors.danger, fontSize: 12, marginTop: -12, marginBottom: spacing.sm },
+  label: { fontSize: 14, fontWeight: '600' },
+  input: {
+    borderWidth: 1,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+  },
+  multiline: { height: 100, textAlignVertical: 'top', paddingTop: 12 },
+  error: { fontSize: 12, marginTop: 4 },
+  segmented: { flexDirection: 'row', padding: 4 },
+  segment: { flex: 1, minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  segmentText: { fontSize: 14, fontWeight: '600' },
+  select: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, minHeight: 56, paddingHorizontal: 16 },
+  selectText: { fontSize: 16, flex: 1, marginRight: 8 },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { paddingBottom: 32 },
+  sheetTitle: { fontSize: 18, fontWeight: '700' },
+  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, borderBottomWidth: 1 },
+  optionText: { fontSize: 16 },
+  emptyText: { fontSize: 16, paddingVertical: 12 },
+  erroText: { fontSize: 12, marginTop: -12, marginBottom: 8 },
 });
