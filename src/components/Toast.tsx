@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useRef, useState, type R
 import { Animated, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, spacing } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
 
 type ToastType = 'success' | 'error' | 'info';
 
@@ -12,14 +12,20 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const ICONS: Record<ToastType, { icon: keyof typeof Ionicons.glyphMap; color: string; bg: string }> = {
-  success: { icon: 'checkmark-circle', color: colors.success, bg: colors.successLight },
-  error: { icon: 'alert-circle', color: colors.danger, bg: colors.dangerLight },
-  info: { icon: 'information-circle', color: colors.info, bg: colors.infoLight },
+const ICONS: Record<ToastType, { icon: keyof typeof Ionicons.glyphMap }> = {
+  success: { icon: 'checkmark-circle' },
+  error: { icon: 'alert-circle' },
+  info: { icon: 'information-circle' },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { colors, radius, spacing, typography } = useTheme();
+  const toastTone = {
+    success: { color: colors.success, background: colors.successSoft },
+    error: { color: colors.destructive, background: colors.destructiveSoft },
+    info: { color: colors.info, background: colors.infoSoft },
+  } as const;
   const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(-24)).current;
@@ -53,9 +59,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           pointerEvents="none"
           style={[styles.wrapper, { top: insets.top + 10, opacity, transform: [{ translateY }] }]}
         >
-          <Animated.View style={[styles.toast, { backgroundColor: ICONS[toast.type].bg }]}>
-            <Ionicons name={ICONS[toast.type].icon} size={20} color={ICONS[toast.type].color} />
-            <Text style={[styles.text, { color: ICONS[toast.type].color }]}>{toast.message}</Text>
+          <Animated.View
+            style={[
+              styles.toast,
+              {
+                backgroundColor: toastTone[toast.type].background,
+                borderColor: colors.border,
+                borderRadius: radius.full,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+              },
+            ]}
+          >
+            <Ionicons name={ICONS[toast.type].icon} size={spacing.xl} color={toastTone[toast.type].color} />
+            <Text style={[styles.text, { color: toastTone[toast.type].color, fontFamily: typography.caption.fontFamily }]}>
+              {toast.message}
+            </Text>
           </Animated.View>
         </Animated.View>
       ) : null}
@@ -72,8 +91,8 @@ export function useToast() {
 const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
+    left: 16,
+    right: 16,
     alignItems: 'center',
     zIndex: 999,
   },
@@ -81,11 +100,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.border,
     shadowColor: '#000',
     shadowOpacity: 0.12,
     shadowOffset: { width: 0, height: 3 },

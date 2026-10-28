@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TextInput, StyleSheet, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, radius, spacing } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
 
 interface InputProps {
   label?: string;
@@ -27,46 +27,51 @@ export default function Input({
   editable = true,
   style,
 }: InputProps) {
+  const { colors, radius, spacing, typography } = useTheme();
+
   return (
     <View style={[styles.wrapper, style]}>
       {label ? (
-        <Text style={styles.label}>
+        <Text style={[styles.label, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}>
           {label}
-          {required ? <Text style={{ color: colors.danger }}> *</Text> : null}
+          {required ? <Text style={{ color: colors.destructive }}> *</Text> : null}
         </Text>
       ) : null}
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.textSecondary}
+        placeholderTextColor={colors.mutedForeground}
         multiline={multiline}
         keyboardType={keyboardType}
         editable={editable}
         style={[
           styles.input,
-          multiline && { height: 90, textAlignVertical: 'top', paddingTop: 12 },
-          error && { borderColor: colors.danger },
-          !editable && { backgroundColor: colors.surfaceAlt },
+          {
+            backgroundColor: editable ? colors.card : colors.muted,
+            borderColor: error ? colors.destructive : colors.border,
+            borderRadius: radius.md,
+            paddingHorizontal: spacing.lg,
+            color: colors.foreground,
+            fontFamily: typography.body.fontFamily,
+          },
+          multiline && { height: 90, textAlignVertical: 'top', paddingTop: spacing.md },
+          error && { borderColor: colors.destructive },
+          !editable && { backgroundColor: colors.muted },
         ]}
       />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={[styles.error, { color: colors.destructive }]}>{error}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: { marginBottom: spacing.md },
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 },
+  wrapper: { marginBottom: 12 },
+  label: { fontSize: 14, fontWeight: '600', marginBottom: 6 },
   input: {
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
+    borderWidth: 1,
     paddingVertical: 12,
-    fontSize: 15,
-    color: colors.textPrimary,
+    fontSize: 16,
   },
-  error: { color: colors.danger, fontSize: 12, marginTop: 4 },
+  error: { fontSize: 12, marginTop: 4 },
 });
