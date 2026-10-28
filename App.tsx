@@ -28,12 +28,17 @@ import { ThemeProvider, useTheme } from './src/design-system/ThemeProvider';
 
 function Root() {
   const { loading } = useData();
-  const { colors } = useTheme();
+  const { colors, typography } = useTheme();
 
   if (loading) {
     return (
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
-        <Logo size={88} showName />
+        <Logo
+          size={88}
+          showName
+          nameColor={colors.primaryText}
+          nameFontFamily={typography.subtitle.fontFamily}
+        />
         <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 24 }} />
       </View>
     );
