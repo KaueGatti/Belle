@@ -823,18 +823,26 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
   if (clientes.length === 0) {
     return (
       <Screen>
-        <EmptyState
-          icon="person-add-outline"
-          title="Cadastre uma cliente primeiro"
-          subtitle="Você precisa ter ao menos uma cliente cadastrada para criar um agendamento"
-        />
-        <Button
-          title="Cadastrar Cliente"
-          onPress={() =>
-            tabNavigation?.navigate('ClientesTab', { screen: 'ClienteForm', params: { clienteId: null }, initial: false })
-          }
-          style={{ marginHorizontal: spacing.md }}
-        />
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'center',
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.giant,
+            paddingBottom: spacing.giant,
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <EmptyState
+            icon="person-add-outline"
+            title="Cadastre uma cliente primeiro"
+            subtitle="Você precisa ter ao menos uma cliente cadastrada para criar um agendamento"
+            actionLabel="Cadastrar Cliente"
+            onAction={() =>
+              tabNavigation?.navigate('ClientesTab', { screen: 'ClienteForm', params: { clienteId: null }, initial: false })
+            }
+          />
+        </ScrollView>
       </Screen>
     );
   }

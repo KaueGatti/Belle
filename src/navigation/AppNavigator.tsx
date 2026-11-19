@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Platform } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, CommonActions } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -62,6 +62,35 @@ function irParaRaizDaAba() {
   } else if (rootScreen) {
     navigationRef.dispatch(CommonActions.navigate({ name: tabName, params: { screen: rootScreen } }));
   }
+}
+
+// Telas de fluxo/formulário onde o menu flutuante (FAB) fica oculto para não
+// cobrir os botões de ação do rodapé ("Salvar", "Seguir sem conta", etc.).
+const FAB_HIDDEN_SCREENS = new Set<string>([
+  'AgendamentoForm',
+  'CompromissoForm',
+  'ClienteForm',
+  'ServicoForm',
+  'PacoteForm',
+  'ProdutoForm',
+  'ContaForm',
+  'CentroCustoForm',
+  'VendaPacote',
+  'VendaProduto',
+  'Configuracoes',
+]);
+
+function useFabHidden() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const route = navigationRef.getCurrentRoute?.();
+      setHidden(Boolean(route?.name && FAB_HIDDEN_SCREENS.has(route.name)));
+    };
+    if (navigationRef.isReady()) update();
+    return navigationRef.addListener('state', update);
+  }, []);
+  return hidden;
 }
 
 function useStackScreenOptions(): NativeStackNavigationOptions {
@@ -217,6 +246,7 @@ const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 export default function AppNavigator() {
   const insets = useSafeAreaInsets();
   const { colors, typography } = useTheme();
+  const fabHidden = useFabHidden();
   const tabBarHeight = 62 + insets.bottom;
 
   return (
@@ -264,7 +294,7 @@ export default function AppNavigator() {
           <Tab.Screen name="ClientesTab" component={ClientesStack} options={{ title: 'Clientes' }} />
           <Tab.Screen name="FinanceiroTab" component={FinanceiroStack} options={{ title: 'Financeiro' }} />
         </Tab.Navigator>
-        <HomeSpeedDial bottomOffset={tabBarHeight} />
+        {!fabHidden && <HomeSpeedDial bottomOffset={tabBarHeight} />}
       </View>
     </NavigationContainer>
   );
