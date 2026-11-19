@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import Input from '../components/Input';
-import SelectField from '../components/SelectField';
 import SegmentedControl from '../components/SegmentedControl';
 import TimeField from '../components/TimeField';
 import CheckboxStepper from '../components/CheckboxStepper';
@@ -32,7 +31,7 @@ import {
   minParaHora,
 } from '../utils/format';
 import type { StackParamList, TabParamList } from '../types/navigation';
-import type { Agendamento, Compromisso, ProdutoItem } from '../types/entities';
+import type { Agendamento, Compromisso, PacoteVendido, ProdutoItem, UsoPacote } from '../types/entities';
 import type { ThemeColors } from '../design-system';
 
 type Props = NativeStackScreenProps<StackParamList, 'AgendamentoForm'>;
@@ -60,12 +59,11 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
     centroReceitaPadrao,
     formatAgendamentoServicos,
     pacotesAtivosDoCliente,
-    getPacote,
-    getPacoteVenda,
     nomePacoteVenda,
     totalQtdVenda,
-    debitarPacote,
-    restaurarPacote,
+    usosPacoteDoAgendamento,
+    debitarUsosPacote,
+    restaurarUsosPacote,
     baixarEstoqueProdutos,
     restaurarEstoqueProdutos,
   } = useData();
@@ -74,11 +72,21 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
 
   const existente = agendamentoId ? getAgendamento(agendamentoId) : null;
 
+  const usosPacoteIniciais = useRef(usosPacoteDoAgendamento(existente));
+
   function qtdsIniciais() {
     const map: Partial<Record<string, number>> = {};
+    const coberto: Record<string, number> = {};
+    for (const uso of usosPacoteIniciais.current) {
+      for (const [sid, q] of Object.entries(uso.servicosQtd)) {
+        coberto[sid] = Number(coberto[sid] || 0) + Number(q);
+      }
+    }
     if (Array.isArray(existente?.servicos)) {
       for (const id of existente.servicos) {
-        map[id] = Number(existente.servicosQtd?.[id] || 1);
+        const total = Number(existente.servicosQtd?.[id] || 1);
+        const avulso = Math.max(0, total - Number(coberto[id] || 0));
+        if (avulso > 0) map[id] = avulso;
       }
     }
     return map;
@@ -116,8 +124,16 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
   const [sinalTexto, setSinalTexto] = useState(
     existente?.sinal != null && Number(existente.sinal) > 0 ? maskCurrency(existente.sinal) : ''
   );
-  const [usarPacote, setUsarPacote] = useState(Boolean(existente?.pacoteVendaId));
-  const [pacoteVendaId, setPacoteVendaId] = useState(existente?.pacoteVendaId || null);
+  const [usarPacote, setUsarPacote] = useState(usosPacoteIniciais.current.length > 0);
+  const [pacoteQtds, setPacoteQtds] = useState<Record<string, Partial<Record<string, number>>>>(
+    () => {
+      const map: Record<string, Partial<Record<string, number>>> = {};
+      for (const uso of usosPacoteIniciais.current) {
+        map[uso.pacoteVendaId] = { ...(map[uso.pacoteVendaId] || {}), ...(uso.servicosQtd as Partial<Record<string, number>>) };
+      }
+      return map;
+    }
+  );
   const [status, setStatus] = useState(existente?.status || 'agendado');
   const [observacoes, setObservacoes] = useState(existente?.observacoes || '');
   const [sorteio, setSorteio] = useState(Boolean(existente?.sorteio));
@@ -163,16 +179,47 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
 
   const pacotesDisponiveis = clienteId ? pacotesAtivosDoCliente(clienteId) : [];
 
-  const opcoesPacotes = pacotesDisponiveis.map((v) => ({
-    label: `${nomePacoteVenda(v)} (${totalQtdVenda(v)} restantes)`,
-    value: v.id,
-  }));
+  // Usos de pacote escolhidos no form (apenas pacotes ativos da cliente)
+  const usosSelecionados = useMemo<UsoPacote[]>(() => {
+    const usos: UsoPacote[] = [];
+    for (const venda of pacotesDisponiveis) {
+      const itens = Object.entries(pacoteQtds[venda.id] || {}).filter(([, q]) => Number(q) > 0);
+      if (itens.length > 0) {
+        usos.push({ pacoteVendaId: venda.id, servicosQtd: Object.fromEntries(itens) as Record<string, number> });
+      }
+    }
+    return usos;
+  }, [pacotesDisponiveis, pacoteQtds]);
 
-  const vendaSelecionada = pacoteVendaId ? getPacoteVenda(pacoteVendaId) : null;
+  // Quantidade de cada serviço coberta por pacotes
+  const cobertoQtd = useMemo(() => {
+    const totais: Record<string, number> = {};
+    for (const venda of pacotesDisponiveis) {
+      for (const [sid, q] of Object.entries(pacoteQtds[venda.id] || {})) {
+        if (Number(q) > 0) totais[sid] = Number(totais[sid] || 0) + Number(q);
+      }
+    }
+    return totais;
+  }, [pacotesDisponiveis, pacoteQtds]);
 
-  const servicoIds = useMemo(
+  // Serviços avulsos selecionados (cobrados fora dos pacotes)
+  const servicoIdsAvulsos = useMemo(
     () => Object.entries(qtdsService).filter(([, q]) => Number(q) > 0).map(([id]) => id),
     [qtdsService]
+  );
+
+  // Todos os serviços do atendimento (avulsos + itens de pacote)
+  const servicosQtdFinal = useMemo(() => {
+    const merged: Record<string, number> = { ...cobertoQtd };
+    for (const [sid, q] of Object.entries(qtdsService)) {
+      if (Number(q) > 0) merged[sid] = Number(merged[sid] || 0) + Number(q);
+    }
+    return merged;
+  }, [cobertoQtd, qtdsService]);
+
+  const servicoIds = useMemo(
+    () => Object.entries(servicosQtdFinal).filter(([, q]) => Number(q) > 0).map(([id]) => id),
+    [servicosQtdFinal]
   );
 
   const produtosItens: ProdutoItem[] = useMemo(
@@ -183,22 +230,24 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
     [qtdsProduto]
   );
 
+  // Soma dos serviços avulsos (cobrados); itens de pacote não geram cobrança
   const somaServicos = useMemo(
     () =>
-      servicoIds.reduce((acc, id) => {
+      servicoIdsAvulsos.reduce((acc, id) => {
         const s = servicos.find((x) => x.id === id);
         return acc + Number(s?.preco || 0) * Number(qtdsService[id] || 0);
       }, 0),
-    [servicoIds, qtdsService, servicos]
+    [servicoIdsAvulsos, qtdsService, servicos]
   );
 
+  // Duração sugerida sobre todos os serviços do atendimento (avulsos + pacote)
   const duracaoSugerida = useMemo(
     () =>
-      servicoIds.reduce((acc, id) => {
+      Object.entries(servicosQtdFinal).reduce((acc, [id, q]) => {
         const s = servicos.find((x) => x.id === id);
-        return acc + Number(s?.duracao || 0) * Number(qtdsService[id] || 0);
+        return acc + Number(s?.duracao || 0) * Number(q || 0);
       }, 0),
-    [servicoIds, qtdsService, servicos]
+    [servicosQtdFinal, servicos]
   );
 
   const somaProdutos = useMemo(
@@ -224,14 +273,10 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
 
   const valorFinalDescontado = Math.max(0, totalSugerido - descontoValor);
 
-  // Valor total em modo pacote considera apenas produtos/adicional (serviços cobertos)
+  // Valor automático: avulsos (no modo pacote, os itens de pacote não geram
+  // cobrança) + produtos + adicional - desconto
   function valorAuto() {
-    const base = usarPacote ? 0 : somaServicos;
-    return Math.max(0, base + somaProdutos + adicionalNum - descontoValor);
-  }
-
-  function atualizarValorAuto() {
-    if (!valorEditado) setValorTexto(maskCurrency(valorAuto()));
+    return Math.max(0, somaServicos + somaProdutos + adicionalNum - descontoValor);
   }
 
   // Máscara do campo "Adicional" com estado: cada dígito na parte inteira evolui
@@ -282,14 +327,19 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
       const valorFinal = parseInt(int || '0', 10) + (dec ? parseInt(dec.padEnd(2, '0'), 10) : 0) / 100;
       setAdicionalTexto(maskCurrency(valorFinal));
     }
-    atualizarValorAuto();
   }
 
-  // Mantém o Valor sempre calculado (serviços×qtd + produtos×qtd + adicional),
+  // Mantém o Valor sempre calculado (avulsos×qtd + produtos×qtd + adicional),
   // exceto quando o usuário edita manualmente o campo.
   useEffect(() => {
     if (!valorEditado) setValorTexto(maskCurrency(valorAuto()));
-  }, [qtdsService, qtdsProduto, adicionalNum, valorEditado, usarPacote, descontoValor]);
+  }, [qtdsService, qtdsProduto, adicionalNum, valorEditado, usarPacote, descontoValor, pacoteQtds, somaServicos, somaProdutos]);
+
+  // Sugere a duração somando todos os serviços do atendimento,
+  // enquanto o usuário não editar o campo manualmente.
+  useEffect(() => {
+    if (!duracaoEditado) setDuracao(duracaoSugerida > 0 ? String(duracaoSugerida) : '');
+  }, [duracaoSugerida, duracaoEditado]);
 
   function opcoesServicos() {
     return servicos
@@ -305,9 +355,8 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
       }));
   }
 
-  function opcoesPacoteServicos() {
-    if (!vendaSelecionada) return [];
-    return vendaSelecionada.servicos
+  function opcoesPacoteServicos(venda: PacoteVendido) {
+    return venda.servicos
       .map((s) => {
         const serv = servicos.find((x) => x.id === s.servicoId);
         const restam = Number(s.qtd || 0);
@@ -316,7 +365,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
           label: serv?.nome || 'Serviço removido',
           subtitle: `Restam ${restam}`,
           price: 0,
-          qtd: qtdsService[s.servicoId] || 0,
+          qtd: Number(pacoteQtds[venda.id]?.[s.servicoId] || 0),
           maxQtd: restam,
           disabled: restam <= 0,
           disabledReason: restam <= 0 ? 'Saldo esgotado' : undefined,
@@ -346,27 +395,50 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
   function handleClienteChange(id: string) {
     setClienteId(id);
     setUsarPacote(false);
-    setPacoteVendaId(null);
+    setPacoteQtds({});
   }
 
   function handleUsarPacote(value: boolean) {
     setUsarPacote(value);
-    setQtdsService({});
-    if (value && pacotesDisponiveis.length > 0) {
-      setPacoteVendaId(pacotesDisponiveis[0].id);
-      setValorTexto('');
-      setValorEditado(true);
+    if (value) {
+      setDescontoTexto('');
     } else {
-      setPacoteVendaId(null);
-      atualizarValorAuto();
+      setPacoteQtds({});
     }
   }
 
-  function handlePacoteVenda(id: string) {
-    setPacoteVendaId(id);
-    setQtdsService({});
-    setValorTexto('');
-    setValorEditado(true);
+  function togglePacoteItem(vendaId: string, servicoId: string) {
+    setPacoteQtds((prev) => {
+      const atual = Number(prev[vendaId]?.[servicoId] || 0);
+      const itens = { ...(prev[vendaId] || {}), [servicoId]: atual > 0 ? 0 : 1 };
+      if (atual > 0) delete itens[servicoId];
+      const proximo = { ...prev, [vendaId]: itens };
+      if (Object.keys(itens).length === 0) delete proximo[vendaId];
+      return proximo;
+    });
+    setErros((p) => ({ ...p, servicos: undefined, pacote: undefined }));
+  }
+  function incrementPacoteItem(vendaId: string, servicoId: string) {
+    setPacoteQtds((prev) => {
+      const venda = pacotesDisponiveis.find((v) => v.id === vendaId);
+      const saldo = Number(venda?.servicos.find((s) => s.servicoId === servicoId)?.qtd || 0);
+      const itens = { ...(prev[vendaId] || {}) };
+      itens[servicoId] = Math.min(Number(itens[servicoId] || 0) + 1, saldo);
+      return { ...prev, [vendaId]: itens };
+    });
+    setErros((p) => ({ ...p, servicos: undefined, pacote: undefined }));
+  }
+  function decrementPacoteItem(vendaId: string, servicoId: string) {
+    setPacoteQtds((prev) => {
+      const itens = { ...(prev[vendaId] || {}) };
+      const atual = Math.max(0, Number(itens[servicoId] || 0) - 1);
+      if (atual > 0) itens[servicoId] = atual;
+      else delete itens[servicoId];
+      const proximo = { ...prev, [vendaId]: itens };
+      if (Object.keys(itens).length === 0) delete proximo[vendaId];
+      return proximo;
+    });
+    setErros((p) => ({ ...p, servicos: undefined, pacote: undefined }));
   }
 
   function handleSorteio(value: boolean) {
@@ -381,55 +453,31 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
   function incrementService(id: string) {
     setQtdsService((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
     setErros((p) => ({ ...p, servicos: undefined }));
-    if (!duracaoEditado) setDuracao(String(duracaoSugerida + Number(servicos.find((s) => s.id === id)?.duracao || 0)));
-    atualizarValorAuto();
   }
   function decrementService(id: string) {
-    setQtdsService((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] || 0) - 1) }));
-    if (!duracaoEditado) {
-      const prevQtd = Math.max(0, (qtdsService[id] || 0) - 1);
-      const novosIds = Object.entries({ ...qtdsService, [id]: prevQtd })
-        .filter(([, q]) => Number(q) > 0)
-        .map(([k]) => k);
-      const soma = novosIds.reduce((acc, k) => {
-        const s = servicos.find((x) => x.id === k);
-        return acc + Number(s?.duracao || 0) * Number(qtdsService[k] || 0);
-      }, 0);
-      setDuracao(soma > 0 ? String(soma) : '');
-    }
-    atualizarValorAuto();
+    setQtdsService((prev) => ({ ...prev, [id]: Math.max(0, Number(prev[id] || 0) - 1) }));
   }
   function incrementProduto(id: string) {
     setQtdsProduto((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
-    atualizarValorAuto();
   }
   function decrementProduto(id: string) {
-    setQtdsProduto((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] || 0) - 1) }));
-    atualizarValorAuto();
+    setQtdsProduto((prev) => ({ ...prev, [id]: Math.max(0, Number(prev[id] || 0) - 1) }));
   }
   function toggleService(id: string) {
     const ativo = Number(qtdsService[id] || 0) > 0;
-    setQtdsService((prev) => ({ ...prev, [id]: ativo ? 0 : 1 }));
+    setQtdsService((prev) => {
+      const proximo = { ...prev, [id]: ativo ? 0 : 1 };
+      if (ativo) delete proximo[id];
+      return proximo;
+    });
     setErros((p) => ({ ...p, servicos: undefined }));
-    if (ativo) {
-      if (!duracaoEditado) {
-        const novosIds = Object.entries({ ...qtdsService, [id]: 0 })
-          .filter(([, q]) => Number(q) > 0)
-          .map(([k]) => k);
-        const soma = novosIds.reduce((acc, k) => {
-          const s = servicos.find((x) => x.id === k);
-          return acc + Number(s?.duracao || 0) * Number(qtdsService[k] || 0);
-        }, 0);
-        setDuracao(soma > 0 ? String(soma) : '');
-      }
-    } else if (!duracaoEditado) {
-      setDuracao(String(Number(duracaoSugerida) + Number(servicos.find((s) => s.id === id)?.duracao || 0)));
-    }
-    atualizarValorAuto();
   }
   function toggleProduto(id: string) {
-    setQtdsProduto((prev) => ({ ...prev, [id]: Number(prev[id] || 0) > 0 ? 0 : 1 }));
-    atualizarValorAuto();
+    setQtdsProduto((prev) => {
+      const proximo = { ...prev, [id]: Number(prev[id] || 0) > 0 ? 0 : 1 };
+      if (Number(proximo[id]) === 0) delete proximo[id];
+      return proximo;
+    });
   }
 
   function usarSoma() {
@@ -497,13 +545,32 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
     if (cp) setConflitoCompromisso(cp);
   }
 
+  // Resumo dos usos de pacote para exibição no form
+  const resumoUsos = useMemo(() => {
+    if (!usarPacote || usosSelecionados.length === 0) return '';
+    const partes = usosSelecionados.map((uso) => {
+      const venda = pacotesDisponiveis.find((v) => v.id === uso.pacoteVendaId);
+      if (!venda) return null;
+      const itens = Object.entries(uso.servicosQtd)
+        .map(([sid, q]) => {
+          const nome = servicos.find((s) => s.id === sid)?.nome;
+          if (!nome) return null;
+          return q > 1 ? `${nome} x${q}` : nome;
+        })
+        .filter(Boolean);
+      if (itens.length === 0) return null;
+      return `${nomePacoteVenda(venda)}: ${itens.join(', ')}`;
+    }).filter(Boolean);
+    return partes.length > 0 ? `Será usado do pacote — ${partes.join(' · ')}` : '';
+  }, [usarPacote, usosSelecionados, pacotesDisponiveis, servicos]);
+
   function prepararDados() {
     const cliente = clientes.find((c) => c.id === clienteId);
     const nomesServicos = servicoIds
       .map((id) => {
         const nome = servicos.find((s) => s.id === id)?.nome;
         if (!nome) return null;
-        const q = Number(qtdsService[id] || 0);
+        const q = Number(servicosQtdFinal[id] || 0);
         return q > 1 ? `${nome} x${q}` : nome;
       })
       .filter(Boolean)
@@ -554,19 +621,23 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
       novosErros.dataPagamento = 'Informe a data do pagamento';
     }
 
+    if (servicoIds.length === 0) {
+      novosErros.servicos = usarPacote
+        ? 'Selecione ao menos um serviço (do pacote ou avulso)'
+        : 'Selecione ao menos um serviço';
+    }
+
     if (usarPacote) {
-      if (!pacoteVendaId) novosErros.pacote = 'Selecione o pacote';
-      if (servicoIds.length === 0) novosErros.servicos = 'Selecione ao menos um serviço do pacote';
-      if (vendaSelecionada) {
-        const indisponivel = servicoIds.some((sid) => {
-          const item = vendaSelecionada.servicos.find((s) => s.servicoId === sid);
-          const usado = Number(qtdsService[sid] || 0);
-          return !item || usado > Number(item.qtd || 0);
+      const excede = usosSelecionados.some((uso) => {
+        const venda = pacotesDisponiveis.find((v) => v.id === uso.pacoteVendaId);
+        if (!venda) return true;
+        return Object.entries(uso.servicosQtd).some(([sid, q]) => {
+          const saldo = Number(venda.servicos.find((s) => s.servicoId === sid)?.qtd || 0);
+          return Number(q) > saldo;
         });
-        if (indisponivel) novosErros.servicos = 'A quantidade excede o saldo disponível no pacote';
-      }
+      });
+      if (excede) novosErros.pacote = 'A quantidade excede o saldo disponível no pacote';
     } else {
-      if (servicoIds.length === 0) novosErros.servicos = 'Selecione ao menos um serviço';
       const valor = prepararDados().valor;
       if (valor < 0) novosErros.valor = 'Informe um valor válido';
       const sinalNum = parseCurrencyInput(sinalTexto);
@@ -604,9 +675,9 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
   }
 
   function finalizarSalvar(gerarContaFinal: boolean) {
-    // Devolve serviços/produtos do agendamento original (edição)
-    if (existente?.pacoteVendaId && Array.isArray(existente.servicos)) {
-      restaurarPacote(existente.pacoteVendaId, existente.servicos, existente.servicosQtd);
+    // Devolve os usos de pacote e produtos do agendamento original (edição)
+    if (existente) {
+      restaurarUsosPacote(usosPacoteDoAgendamento(existente));
     }
     if (Array.isArray(existente?.produtos) && existente.produtos.length > 0) {
       restaurarEstoqueProdutos(existente.produtos);
@@ -614,18 +685,11 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
 
     const { descricao, duracaoNum, sinalNum, valor, contaCalc } = prepararDados();
     const cliente = clientes.find((c) => c.id === clienteId);
-    let valorFinal = valor;
-    let sinalFinal = sinalNum;
-    let pacoteVendaIdFinal = null;
-
-    if (usarPacote) {
-      pacoteVendaIdFinal = pacoteVendaId;
-      if (pacoteVendaIdFinal && servicoIds.length > 0) {
-        debitarPacote(pacoteVendaIdFinal, servicoIds, qtdsService as Record<string, number>);
-      }
-    } else {
-      valorFinal = valor;
-      sinalFinal = sinalNum;
+    const valorFinal = valor;
+    const sinalFinal = sinalNum;
+    const novosUsos = usarPacote ? usosSelecionados : [];
+    if (novosUsos.length > 0) {
+      debitarUsosPacote(novosUsos);
     }
 
     // Registra produtos vendidos (baixa estoque)
@@ -638,16 +702,15 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
       data,
       hora,
       servicos: servicoIds,
-      servicosQtd: Object.fromEntries(
-        Object.entries(qtdsService).filter(([, q]) => Number(q) > 0)
-      ) as Record<string, number>,
+      servicosQtd: servicosQtdFinal,
       produtos: produtosItens,
       adicional: adicionalNum || undefined,
       desconto: descontoValor > 0 ? descontoValor : undefined,
       tipoDesconto: descontoValor > 0 ? tipoDesconto : undefined,
       valor: valorFinal,
       sinal: sinalFinal,
-      pacoteVendaId: pacoteVendaIdFinal,
+      pacoteVendaId: novosUsos[0]?.pacoteVendaId || null,
+      usosPacote: novosUsos.length > 0 ? novosUsos : undefined,
       status,
       sorteio: Boolean(sorteio),
       duracao: duracaoNum,
@@ -915,28 +978,35 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
 
         {usarPacote ? (
           <>
-            <SelectField
-              label="Pacote"
-              required
-              value={pacoteVendaId}
-              options={opcoesPacotes}
-              onSelect={handlePacoteVenda}
-              placeholder="Selecionar pacote"
-            />
-            {erros.pacote ? <Text style={styles.erroText}>{erros.pacote}</Text> : null}
-
-            {vendaSelecionada ? (
-              <>
+            {pacotesDisponiveis.map((venda) => (
+              <View key={venda.id} style={{ marginTop: spacing.md }}>
                 <CheckboxStepper
-                  label="Serviços do pacote"
-                  options={opcoesPacoteServicos()}
-                  emptyMessage="Sem serviços no pacote"
+                  label={`${nomePacoteVenda(venda)} · restam ${totalQtdVenda(venda)}`}
+                  placeholder="Usar itens deste pacote"
+                  options={opcoesPacoteServicos(venda)}
+                  emptyMessage="Sem saldo neste pacote"
+                  onToggle={(sid) => togglePacoteItem(venda.id, sid)}
+                  onIncrement={(sid) => incrementPacoteItem(venda.id, sid)}
+                  onDecrement={(sid) => decrementPacoteItem(venda.id, sid)}
+                />
+              </View>
+            ))}
+            {erros.pacote ? <Text style={styles.erroText}>{erros.pacote}</Text> : null}
+            {resumoUsos ? <Text style={styles.somaText}>{resumoUsos}</Text> : null}
+
+            {servicos.length > 0 ? (
+              <>
+                <Text style={[styles.label, { marginTop: spacing.md }]}>Serviços avulsos (cobrados fora do pacote)</Text>
+                <CheckboxStepper
+                  placeholder="Selecionar serviços avulsos"
+                  options={opcoesServicos()}
+                  emptyMessage="Nenhum serviço disponível"
                   onToggle={toggleService}
                   onIncrement={incrementService}
                   onDecrement={decrementService}
                 />
-                {servicoIds.length > 0 ? (
-                  <Text style={styles.somaText}>Coberto pelo pacote • Sem cobrança dos serviços</Text>
+                {servicoIdsAvulsos.length > 0 ? (
+                  <Text style={styles.somaText}>Avulsos serão cobrados: {formatCurrency(somaServicos)}</Text>
                 ) : null}
               </>
             ) : null}
@@ -996,8 +1066,8 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
 
         {usarPacote ? (
           <Text style={styles.avisoConta}>
-            {servicoIds.length > 0 ? 'Serviços cobertos pelo pacote. ' : ''}
-            Produtos e adicionais entram no valor e geram conta a receber quando aplicável.
+            Itens de pacote não geram cobrança. Serviços avulsos, produtos e adicionais entram no valor
+            e geram conta a receber quando aplicável.
           </Text>
         ) : (
           <>

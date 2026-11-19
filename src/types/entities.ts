@@ -47,7 +47,8 @@ export interface Agendamento {
   sorteio?: boolean;
   duracao?: number; // em minutos
   observacoes?: string;
-  pacoteVendaId?: string | null;
+  pacoteVendaId?: string | null; // legado: um único pacote (mantido = 1º de usosPacote ao salvar)
+  usosPacote?: UsoPacote[]; // múltiplos pacotes por agendamento (formato novo)
   createdAt: number;
   updatedAt?: number;
 }
@@ -90,6 +91,13 @@ export interface Servico {
 export interface PacoteItem {
   servicoId: string;
   qtd: number; // em Pacote é a quantidade vendida; em PacoteVendido é o saldo restante
+}
+
+// Itens de um pacote vendido que serão usados em um agendamento.
+// servicosQtd = { id do serviço -> quantidade consumida deste pacote }
+export interface UsoPacote {
+  pacoteVendaId: string;
+  servicosQtd: Record<string, number>;
 }
 
 export interface Pacote {

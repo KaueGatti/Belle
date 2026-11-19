@@ -20,6 +20,7 @@ import {
   ProdutoItem,
   Compromisso,
   DadosApp,
+  UsoPacote,
 } from '../types/entities';
 
 type ClienteInput = Partial<Omit<Cliente, 'id' | 'createdAt' | 'updatedAt'>>;
@@ -157,8 +158,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }
   function deleteAgendamento(id: string) {
     const alvo = agendamentos.find((a) => a.id === id);
-    if (alvo?.pacoteVendaId && Array.isArray(alvo.servicos)) {
-      restaurarPacote(alvo.pacoteVendaId, alvo.servicos, alvo.servicosQtd);
+    if (alvo) {
+      restaurarUsosPacote(usosPacoteDoAgendamento(alvo));
     }
     if (Array.isArray(alvo?.produtos)) {
       restaurarEstoqueProdutos(alvo.produtos);
@@ -400,9 +401,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const cat = venda.pacoteId ? getPacote(venda.pacoteId) : null;
     return cat?.nome || venda.nome || 'Pacote';
   }
-  // Quantos agendamentos estão vinculados a esta venda de pacote
+  // Quantos agendamentos usam esta venda de pacote (qualquer item do saldo)
   function pacoteVendaUsadoCount(id: string): number {
-    return agendamentos.filter((a) => a.pacoteVendaId === id).length;
+    return agendamentos.filter((a) => usosPacoteDoAgendamento(a).some((u) => u.pacoteVendaId === id)).length;
   }
   // Remove a venda de pacote (apenas quando não há agendamento usando o saldo).
   // Exclui também a conta a receber vinculada ao pacote.
@@ -468,6 +469,45 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         };
       })
     );
+  }
+
+  // Usos de pacote de um agendamento no formato novo. Retrocompatível:
+  // agendamentos antigos (um único pacoteVendaId + servicos/servicosQtd) são
+  // convertidos on-the-fly, sem reescrever o storage.
+  function usosPacoteDoAgendamento(agendamento: Agendamento | null | undefined): UsoPacote[] {
+    if (!agendamento) return [];
+    if (Array.isArray(agendamento.usosPacote)) {
+      const usos = agendamento.usosPacote
+        .filter((u): u is UsoPacote => Boolean(u && u.pacoteVendaId))
+        .map((u) => ({
+          pacoteVendaId: u.pacoteVendaId,
+          servicosQtd: Object.fromEntries(
+            Object.entries(u.servicosQtd || {}).filter(([, q]) => Number(q) > 0)
+          ),
+        }))
+        .filter((u) => Object.keys(u.servicosQtd).length > 0);
+      if (usos.length > 0) return usos;
+    }
+    if (!agendamento.pacoteVendaId || !Array.isArray(agendamento.servicos) || agendamento.servicos.length === 0) return [];
+    const servicosQtd: Record<string, number> = {};
+    for (const sid of agendamento.servicos) {
+      servicosQtd[sid] = Math.max(1, Math.round(Number(agendamento.servicosQtd?.[sid]) || 1));
+    }
+    return [{ pacoteVendaId: agendamento.pacoteVendaId, servicosQtd }];
+  }
+  // Debita o saldo de todos os pacotes usados no agendamento
+  function debitarUsosPacote(usos: UsoPacote[]) {
+    for (const uso of usos || []) {
+      const ids = Object.keys(uso.servicosQtd || {});
+      if (ids.length > 0) debitarPacote(uso.pacoteVendaId, ids, uso.servicosQtd);
+    }
+  }
+  // Devolve o saldo de todos os pacotes usados no agendamento
+  function restaurarUsosPacote(usos: UsoPacote[]) {
+    for (const uso of usos || []) {
+      const ids = Object.keys(uso.servicosQtd || {});
+      if (ids.length > 0) restaurarPacote(uso.pacoteVendaId, ids, uso.servicosQtd);
+    }
   }
 
   // ---------- Produtos ----------
@@ -648,6 +688,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     deletePacoteVenda,
     debitarPacote,
     restaurarPacote,
+    debitarUsosPacote,
+    restaurarUsosPacote,
+    usosPacoteDoAgendamento,
     addProduto,
     updateProduto,
     deleteProduto,
@@ -720,6 +763,9 @@ export interface DataContextValue {
   deletePacoteVenda: (id: string) => void;
   debitarPacote: (pacoteVendaId: string, servicoIds: string[], quantidades?: Record<string, number>) => void;
   restaurarPacote: (pacoteVendaId: string, servicoIds: string[], quantidades?: Record<string, number>) => void;
+  debitarUsosPacote: (usos: UsoPacote[]) => void;
+  restaurarUsosPacote: (usos: UsoPacote[]) => void;
+  usosPacoteDoAgendamento: (agendamento: Agendamento | null | undefined) => UsoPacote[];
   addProduto: (data: ProdutoInput) => Produto;
   updateProduto: (id: string, data: ProdutoInput) => void;
   deleteProduto: (id: string) => void;
