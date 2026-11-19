@@ -27,7 +27,6 @@ export default function CompromissoFormScreen({ route, navigation }: Props) {
   const [horaInicio, setHoraInicio] = useState(existente?.horaInicio || '');
   const [horaFim, setHoraFim] = useState(existente?.horaFim || '');
   const [observacoes, setObservacoes] = useState(existente?.observacoes || '');
-  const [erroTitulo, setErroTitulo] = useState('');
   const [erroHorario, setErroHorario] = useState('');
 
   useLayoutEffect(() => {
@@ -47,14 +46,6 @@ export default function CompromissoFormScreen({ route, navigation }: Props) {
   }
 
   function handleSalvar() {
-    let ok = true;
-    if (!titulo.trim()) {
-      setErroTitulo('Informe o título do compromisso');
-      ok = false;
-    } else {
-      setErroTitulo('');
-    }
-
     let erroHorarioMsg = '';
     const inicio = horaParaMin(horaInicio);
     const fim = horaParaMin(horaFim);
@@ -65,12 +56,10 @@ export default function CompromissoFormScreen({ route, navigation }: Props) {
     }
     if (erroHorarioMsg) {
       setErroHorario(erroHorarioMsg);
-      ok = false;
     } else {
       setErroHorario('');
     }
-
-    if (!ok) return;
+    if (erroHorarioMsg) return;
 
     const conflito = achaConflito(inicio, fim);
     if (conflito) {
@@ -79,7 +68,7 @@ export default function CompromissoFormScreen({ route, navigation }: Props) {
     }
 
     const dados: CompromissoInput = {
-      titulo: titulo.trim(),
+      titulo: titulo.trim() || 'Compromisso',
       data,
       horaInicio,
       horaFim,
@@ -115,15 +104,10 @@ export default function CompromissoFormScreen({ route, navigation }: Props) {
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}>
         <Card>
           <Input
-            label="Título"
-            required
+            label="Título (opcional)"
             value={titulo}
-            onChangeText={(t: string) => {
-              setTitulo(t);
-              if (t.trim()) setErroTitulo('');
-            }}
-            placeholder="Ex: Almoço em família"
-            error={erroTitulo}
+            onChangeText={(t: string) => setTitulo(t)}
+            placeholder="Ex: Médico, almoço, folga"
           />
 
           <DateField label="Data" required value={data} onChange={setData} />

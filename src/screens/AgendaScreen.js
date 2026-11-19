@@ -182,47 +182,62 @@ export default function AgendaScreen({ navigation }) {
         }
       />
 
-      <NewAgendaButton
-        onPress={() => navigation.navigate('AgendamentoForm', { agendamentoId: null })}
+      <AgendaActionsBar
+        onAgendamento={() => navigation.navigate('AgendamentoForm', { agendamentoId: null })}
+        onCompromisso={() => navigation.navigate('CompromissoForm', { compromissoId: null })}
       />
     </Screen>
   );
 }
 
-function NewAgendaButton({ onPress }) {
+function AgendaActionsBar({ onAgendamento, onCompromisso }) {
   const { colors, gradientBrand, radius, spacing } = useTheme();
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Novo agendamento"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.newButton,
-        {
-          borderRadius: radius.full,
-          marginRight: spacing.xl,
-          marginBottom: spacing.xl,
-          opacity: pressed ? 0.85 : 1,
-        },
+    <View
+      style={[
+        styles.actionsBar,
+        { right: spacing.xl, bottom: spacing.xl, gap: spacing.md, zIndex: 10 },
       ]}
     >
-      <LinearGradient
-        colors={gradientBrand}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[
-          styles.newButtonGradient,
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Novo compromisso (bloquear horário)"
+        onPress={onCompromisso}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        style={({ pressed }) => [
+          styles.compromissoButton,
           {
+            backgroundColor: pressed ? colors.muted : colors.card,
+            borderColor: colors.border,
             borderRadius: radius.full,
-            width: spacing.giant,
-            height: spacing.giant,
+            width: spacing.huge + 8,
+            height: spacing.huge + 8,
           },
         ]}
       >
-        <Ionicons name="add" size={spacing.xxxl} color={colors.primaryForeground} />
-      </LinearGradient>
-    </Pressable>
+        <Ionicons name="lock-closed-outline" size={22} color={colors.mutedForeground} />
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Novo agendamento"
+        onPress={onAgendamento}
+        style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+      >
+        <LinearGradient
+          colors={gradientBrand}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[
+            styles.newButtonGradient,
+            { borderRadius: radius.full, width: spacing.giant, height: spacing.giant },
+          ]}
+        >
+          <Ionicons name="add" size={spacing.xxxl} color={colors.primaryForeground} />
+        </LinearGradient>
+      </Pressable>
+    </View>
   );
 }
 
@@ -427,6 +442,11 @@ const styles = StyleSheet.create({
   compromissoIcon: { alignItems: 'center', justifyContent: 'center' },
   unavailableBadge: { alignSelf: 'flex-start' },
   unavailableText: {},
-  newButton: { position: 'absolute', right: 0, bottom: 0 },
+  actionsBar: { position: 'absolute', alignItems: 'center', flexDirection: 'row' },
+  compromissoButton: {
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   newButtonGradient: { alignItems: 'center', justifyContent: 'center' },
 });
