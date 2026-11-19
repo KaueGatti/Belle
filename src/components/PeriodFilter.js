@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import DateField from './DateField';
-import { colors, spacing, radius } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
 import { periodRange, todayISO } from '../utils/format';
 
 // value: null (todos) ou { key, start, end }. onChange recebe o mesmo formato.
@@ -16,6 +16,7 @@ const OPTIONS = [
 ];
 
 export default function PeriodFilter({ value, onChange }) {
+  const { colors, spacing, radius, typography } = useTheme();
   const key = value?.key ?? null;
   const [customStart, setCustomStart] = useState(value?.start || todayISO());
   const [customEnd, setCustomEnd] = useState(value?.end || todayISO());
@@ -47,7 +48,7 @@ export default function PeriodFilter({ value, onChange }) {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
+        contentContainerStyle={[styles.chips, { gap: spacing.sm, paddingRight: spacing.lg }]}
       >
         {OPTIONS.map((opt) => {
           const active = opt.key === key;
@@ -56,9 +57,11 @@ export default function PeriodFilter({ value, onChange }) {
               key={String(opt.key)}
               onPress={() => select(opt.key)}
               activeOpacity={0.8}
-              style={[styles.chip, active && styles.chipActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={[styles.chip, { backgroundColor: colors.muted, borderRadius: radius.full }, active && { backgroundColor: colors.primary }]}
             >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt.label}</Text>
+              <Text style={[styles.chipText, { color: active ? colors.primaryForeground : colors.mutedForeground, fontFamily: typography.micro.fontFamily }]}>{opt.label}</Text>
             </TouchableOpacity>
           );
         })}
@@ -78,15 +81,8 @@ export default function PeriodFilter({ value, onChange }) {
 }
 
 const styles = StyleSheet.create({
-  chips: { paddingRight: spacing.md, gap: 8 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceAlt,
-  },
-  chipActive: { backgroundColor: colors.primary },
-  chipText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
-  chipTextActive: { color: colors.textInverse },
-  dateRow: { flexDirection: 'row', marginTop: spacing.sm },
+  chips: { alignItems: 'center' },
+  chip: { paddingHorizontal: 12, paddingVertical: 7 },
+  chipText: { fontSize: 12, fontWeight: '600' },
+  dateRow: { flexDirection: 'row', marginTop: 8 },
 });

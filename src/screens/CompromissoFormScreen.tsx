@@ -1,20 +1,22 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { ScrollView, Alert, Text, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Screen from '../components/Screen';
 import Input from '../components/Input';
-import Button from '../components/Button';
-import DateField from '../components/DateField';
 import TimeField from '../components/TimeField';
 import { useToast } from '../components/Toast';
 import { useData, type CompromissoInput } from '../context/DataContext';
-import { colors, spacing } from '../theme/colors';
+import { Button, Card, DateField, Screen, useTheme } from '../design-system';
 import { horaParaMin, todayISO } from '../utils/format';
 import type { StackParamList } from '../types/navigation';
+import type { ThemeColors } from '../design-system';
 
 type Props = NativeStackScreenProps<StackParamList, 'CompromissoForm'>;
 
 export default function CompromissoFormScreen({ route, navigation }: Props) {
+  const theme = useTheme();
+  const { spacing, typography } = theme;
+  const colors = theme.colors;
+  const styles = createStyles({ colors, spacing, typography });
   const { compromissoId } = route.params || {};
   const { getCompromisso, addCompromisso, updateCompromisso, deleteCompromisso, compromissos } = useData();
   const { showToast } = useToast();
@@ -110,65 +112,73 @@ export default function CompromissoFormScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}>
-        <Input
-          label="Título"
-          required
-          value={titulo}
-          onChangeText={(t: string) => {
-            setTitulo(t);
-            if (t.trim()) setErroTitulo('');
-          }}
-          placeholder="Ex: Almoço em família"
-          error={erroTitulo}
-        />
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}>
+        <Card>
+          <Input
+            label="Título"
+            required
+            value={titulo}
+            onChangeText={(t: string) => {
+              setTitulo(t);
+              if (t.trim()) setErroTitulo('');
+            }}
+            placeholder="Ex: Almoço em família"
+            error={erroTitulo}
+          />
 
-        <DateField label="Data" required value={data} onChange={setData} />
+          <DateField label="Data" required value={data} onChange={setData} />
 
-        <TimeField
-          label="Início"
-          required
-          value={horaInicio}
-          onChange={(h: string) => {
-            setHoraInicio(h);
-            setErroHorario('');
-          }}
-        />
+          <TimeField
+            label="Início"
+            required
+            value={horaInicio}
+            onChange={(h: string) => {
+              setHoraInicio(h);
+              setErroHorario('');
+            }}
+          />
 
-        <TimeField
-          label="Fim"
-          required
-          value={horaFim}
-          onChange={(h: string) => {
-            setHoraFim(h);
-            setErroHorario('');
-          }}
-        />
+          <TimeField
+            label="Fim"
+            required
+            value={horaFim}
+            onChange={(h: string) => {
+              setHoraFim(h);
+              setErroHorario('');
+            }}
+          />
 
-        <Input
-          label="Observações (opcional)"
-          value={observacoes}
-          onChangeText={setObservacoes}
-          placeholder="Detalhes sobre este compromisso"
-          multiline
-        />
+          <Input
+            label="Observações (opcional)"
+            value={observacoes}
+            onChangeText={setObservacoes}
+            placeholder="Detalhes sobre este compromisso"
+            multiline
+          />
 
-        {erroHorario ? <Text style={styles.erro}>{erroHorario}</Text> : null}
+          {erroHorario ? <Text style={styles.erro}>{erroHorario}</Text> : null}
+        </Card>
 
         <Button title="Salvar" onPress={handleSalvar} />
         {existente ? (
-          <Button title="Excluir Compromisso" variant="danger" onPress={handleExcluir} />
+          <Button title="Excluir Compromisso" variant="destructive" onPress={handleExcluir} />
         ) : null}
       </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  erro: {
-    fontSize: 13,
-    color: colors.danger,
-    marginBottom: spacing.sm,
-    marginTop: -spacing.xs,
-  },
-});
+function createStyles({ colors, spacing, typography }: {
+  colors: ThemeColors;
+  spacing: typeof import('../design-system').spacing;
+  typography: typeof import('../design-system').typography;
+}) {
+  return StyleSheet.create({
+    erro: {
+      ...typography.caption,
+      color: colors.destructive,
+      marginBottom: spacing.sm,
+      marginTop: -spacing.xs,
+    },
+  });
+}

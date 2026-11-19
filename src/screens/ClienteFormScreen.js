@@ -1,17 +1,53 @@
 import React, { useLayoutEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, Alert, StyleSheet } from 'react-native';
-import Screen from '../components/Screen';
-import Input from '../components/Input';
-import Button from '../components/Button';
-import Card from '../components/Card';
+import { View, Text, ScrollView, Alert, StyleSheet, TextInput } from 'react-native';
+import { Button, Card, Screen, useTheme } from '../design-system';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
-import { colors, spacing } from '../theme/colors';
 import { formatCurrency, maskPhone } from '../utils/format';
+
+function FormField({ label, value, onChangeText, placeholder, error, multiline, keyboardType, required }) {
+  const { colors, radius, spacing, typography } = useTheme();
+  return (
+    <View style={{ marginBottom: spacing.md }}>
+      {label ? (
+        <Text style={[styles.fieldLabel, typography.caption, { color: colors.mutedForeground, marginBottom: spacing.xs }]}>
+          {label}
+          {required ? <Text style={{ color: colors.destructive }}> *</Text> : null}
+        </Text>
+      ) : null}
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.mutedForeground}
+        multiline={multiline}
+        keyboardType={keyboardType}
+        style={[
+          styles.input,
+          typography.body,
+          {
+            backgroundColor: colors.card,
+            borderColor: error ? colors.destructive : colors.border,
+            borderRadius: radius.md,
+            color: colors.foreground,
+            paddingHorizontal: spacing.md,
+          },
+          multiline ? { height: 96, textAlignVertical: 'top', paddingTop: spacing.md } : null,
+        ]}
+      />
+      {error ? (
+        <Text style={[styles.fieldError, typography.micro, { color: colors.destructive, marginTop: spacing.xs }]}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
 
 export default function ClienteFormScreen({ route, navigation }) {
   const { clienteId } = route.params || {};
   const { getCliente, addCliente, updateCliente, deleteCliente, agendamentos, contas } = useData();
+  const { colors, spacing, typography } = useTheme();
   const { showToast } = useToast();
   const existente = clienteId ? getCliente(clienteId) : null;
 
@@ -66,21 +102,31 @@ export default function ClienteFormScreen({ route, navigation }) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {resumo ? (
-          <Card style={{ marginBottom: spacing.md, flexDirection: 'row', justifyContent: 'space-around' }}>
-            <View style={{ alignItems: 'center' }}>
-              <Text style={styles.resumoValor}>{resumo.totalAgendamentos}</Text>
-              <Text style={styles.resumoLabel}>Agendamentos</Text>
-            </View>
-            <View style={{ alignItems: 'center' }}>
-              <Text style={styles.resumoValor}>{formatCurrency(resumo.totalRecebido)}</Text>
-              <Text style={styles.resumoLabel}>Total recebido</Text>
+          <Card style={{ marginBottom: spacing.lg }}>
+            <View style={styles.resumo}>
+              <View style={styles.resumoItem}>
+                <Text style={[styles.resumoValor, typography.numberLg, { color: colors.primaryText }]}>
+                  {resumo.totalAgendamentos}
+                </Text>
+                <Text style={[styles.resumoLabel, typography.caption, { color: colors.mutedForeground }]}>Agendamentos</Text>
+              </View>
+              <View style={styles.resumoItem}>
+                <Text style={[styles.resumoValor, typography.numberLg, { color: colors.success }]}>
+                  {formatCurrency(resumo.totalRecebido)}
+                </Text>
+                <Text style={[styles.resumoLabel, typography.caption, { color: colors.mutedForeground }]}>Total recebido</Text>
+              </View>
             </View>
           </Card>
         ) : null}
 
-        <Input
+        <FormField
           label="Nome"
           required
           value={nome}
@@ -91,15 +137,15 @@ export default function ClienteFormScreen({ route, navigation }) {
           placeholder="Nome completo"
           error={erroNome}
         />
-        <Input
+        <FormField
           label="Telefone"
           value={telefone}
           onChangeText={(t) => setTelefone(maskPhone(t))}
           placeholder="(00) 00000-0000"
           keyboardType="phone-pad"
         />
-        <Input label="E-mail" value={email} onChangeText={setEmail} placeholder="opcional" keyboardType="email-address" />
-        <Input
+        <FormField label="E-mail" value={email} onChangeText={setEmail} placeholder="opcional" keyboardType="email-address" />
+        <FormField
           label="Observações"
           value={observacoes}
           onChangeText={setObservacoes}
@@ -109,7 +155,7 @@ export default function ClienteFormScreen({ route, navigation }) {
 
         <Button title="Salvar" onPress={handleSalvar} style={{ marginTop: spacing.sm }} />
         {existente ? (
-          <Button title="Excluir Cliente" variant="danger" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
+          <Button title="Excluir Cliente" variant="destructive" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
         ) : null}
       </ScrollView>
     </Screen>
@@ -117,6 +163,11 @@ export default function ClienteFormScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  resumoValor: { fontSize: 17, fontWeight: '700', color: colors.primary },
-  resumoLabel: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  fieldLabel: { fontWeight: '600' },
+  input: { borderWidth: 1, minHeight: 48, paddingVertical: 12 },
+  fieldError: { fontWeight: '600' },
+  resumo: { flexDirection: 'row', justifyContent: 'space-around' },
+  resumoItem: { alignItems: 'center', flex: 1 },
+  resumoValor: { fontWeight: '800' },
+  resumoLabel: { marginTop: 2 },
 });

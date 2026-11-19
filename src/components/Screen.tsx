@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, StyleSheet, StatusBar, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
 
 interface ScreenProps {
   children?: ReactNode;
@@ -9,6 +9,7 @@ interface ScreenProps {
 }
 
 export default function Screen({ children, style }: ScreenProps) {
+  const { colors, isDark } = useTheme();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(10)).current;
 
@@ -20,9 +21,9 @@ export default function Screen({ children, style }: ScreenProps) {
   }, [opacity, translateY]);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-      <Animated.View style={[styles.container, { opacity, transform: [{ translateY }] }, style]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['left', 'right']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
+      <Animated.View style={[styles.container, { backgroundColor: colors.background, opacity, transform: [{ translateY }] }, style]}>
         {children}
       </Animated.View>
     </SafeAreaView>
@@ -30,6 +31,6 @@ export default function Screen({ children, style }: ScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
+  container: { flex: 1 },
 });

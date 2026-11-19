@@ -3,20 +3,22 @@ import { View, Text, ScrollView, Alert, TouchableOpacity, Switch, StyleSheet } f
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import Screen from '../components/Screen';
 import Input from '../components/Input';
-import Button from '../components/Button';
 import SelectField from '../components/SelectField';
 import SegmentedControl from '../components/SegmentedControl';
-import DateField from '../components/DateField';
 import TimeField from '../components/TimeField';
-import EmptyState from '../components/EmptyState';
 import CheckboxStepper from '../components/CheckboxStepper';
 import AppModal from '../components/AppModal';
-import Card from '../components/Card';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
-import { colors, spacing, radius } from '../theme/colors';
+import {
+  Button,
+  Card,
+  DateField,
+  EmptyState,
+  Screen,
+  useTheme,
+} from '../design-system';
 import {
   formatCurrency,
   formatDateBR,
@@ -30,10 +32,15 @@ import {
 } from '../utils/format';
 import type { StackParamList, TabParamList } from '../types/navigation';
 import type { Agendamento, Compromisso, ProdutoItem } from '../types/entities';
+import type { ThemeColors } from '../design-system';
 
 type Props = NativeStackScreenProps<StackParamList, 'AgendamentoForm'>;
 
 export default function AgendamentoFormScreen({ route, navigation }: Props) {
+  const theme = useTheme();
+  const { spacing, radius, typography } = theme;
+  const colors = theme.colors;
+  const styles = useMemo(() => createStyles({ colors, spacing, radius, typography }), [colors, radius, spacing, typography]);
   const { agendamentoId, clientePreset } = route.params || {};
   const {
     clientes,
@@ -706,7 +713,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
         onClose={() => setConflitoModal(null)}
         title="Horário já agendado"
         icon="time-outline"
-        iconColor={colors.danger}
+        iconColor={colors.destructive}
       >
         <View style={styles.modalCard}>
           <View style={styles.modalRow}>
@@ -742,7 +749,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
         onClose={() => setConflitoCompromisso(null)}
         title="Horário indisponível"
         icon="lock-closed-outline"
-        iconColor={colors.danger}
+        iconColor={colors.destructive}
       >
         <View style={styles.modalCard}>
           <View style={styles.modalRow}>
@@ -834,30 +841,38 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}>
-        <SelectField
-          label="Cliente"
-          required
-          value={clienteId}
-          options={opcoesClientes}
-          onSelect={handleClienteChange}
-          placeholder="Selecionar cliente"
-          emptyMessage="Nenhuma cliente cadastrada"
-        />
-        {erros.cliente ? <Text style={styles.erroText}>{erros.cliente}</Text> : null}
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}>
+        <Card style={styles.formSection}>
+          <SelectField
+            label="Cliente"
+            required
+            value={clienteId}
+            options={opcoesClientes}
+            onSelect={handleClienteChange}
+            placeholder="Selecionar cliente"
+            emptyMessage="Nenhuma cliente cadastrada"
+          />
+          {erros.cliente ? <Text style={styles.erroText}>{erros.cliente}</Text> : null}
 
-        <View style={styles.row}>
-          <View style={{ flex: 1, marginRight: spacing.sm }}>
-            <DateField label="Data" required value={data} onChange={handleDataChange} />
+          <View style={styles.row}>
+            <View style={{ flex: 1, marginRight: spacing.sm }}>
+              <DateField label="Data" required value={data} onChange={handleDataChange} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <TimeField label="Horário" required value={hora} onChange={handleHoraChange} />
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <TimeField label="Horário" required value={hora} onChange={handleHoraChange} />
-          </View>
-        </View>
-        {erros.hora ? <Text style={styles.erroText}>{erros.hora}</Text> : null}
+          {erros.hora ? <Text style={styles.erroText}>{erros.hora}</Text> : null}
+        </Card>
 
         {pacotesDisponiveis.length > 0 ? (
-          <TouchableOpacity style={styles.switchRow} onPress={() => handleUsarPacote(!usarPacote)} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={styles.switchRow}
+            onPress={() => handleUsarPacote(!usarPacote)}
+            activeOpacity={0.8}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: usarPacote }}
+          >
             <View style={{ flex: 1 }}>
               <Text style={styles.switchTitle}>Usar pacote da cliente</Text>
               <Text style={styles.switchSubtitle}>
@@ -867,8 +882,8 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
             <Switch
               value={usarPacote}
               onValueChange={handleUsarPacote}
-              trackColor={{ false: colors.border, true: colors.primaryLight }}
-              thumbColor={usarPacote ? colors.primary : '#fff'}
+              trackColor={{ false: colors.border, true: colors.primarySoft }}
+              thumbColor={usarPacote ? colors.primary : colors.primaryForeground}
             />
           </TouchableOpacity>
         ) : null}
@@ -1018,17 +1033,17 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
                 />
                 {descontoValor > 0 ? (
                   <Card style={{ marginTop: spacing.sm }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-                      <Text style={{ fontSize: 13, color: colors.textSecondary }}>Valor total</Text>
-                      <Text style={{ fontSize: 13, color: colors.textSecondary }}>{formatCurrency(totalSugerido)}</Text>
+                    <View style={styles.totalRow}>
+                      <Text style={styles.totalLabel}>Valor total</Text>
+                      <Text style={styles.totalLabel}>{formatCurrency(totalSugerido)}</Text>
                     </View>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-                      <Text style={{ fontSize: 13, color: colors.textSecondary }}>Desconto</Text>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger }}>-{formatCurrency(descontoValor)}</Text>
+                    <View style={styles.totalRow}>
+                      <Text style={styles.totalLabel}>Desconto</Text>
+                      <Text style={styles.totalDiscount}>-{formatCurrency(descontoValor)}</Text>
                     </View>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4, borderTopWidth: 1, borderTopColor: colors.border, marginTop: 4 }}>
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>Total com desconto</Text>
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: colors.primary }}>{formatCurrency(valorFinalDescontado)}</Text>
+                    <View style={styles.totalDivider}>
+                      <Text style={styles.totalStrong}>Total com desconto</Text>
+                      <Text style={styles.totalValue}>{formatCurrency(valorFinalDescontado)}</Text>
                     </View>
                   </Card>
                 ) : null}
@@ -1050,7 +1065,13 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
               </Text>
             ) : null}
 
-            <TouchableOpacity style={styles.switchRow} onPress={() => handleSorteio(!sorteio)} activeOpacity={0.8}>
+            <TouchableOpacity
+              style={styles.switchRow}
+              onPress={() => handleSorteio(!sorteio)}
+              activeOpacity={0.8}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: sorteio }}
+            >
               <View style={{ flex: 1 }}>
                 <Text style={styles.switchTitle}>Foi sorteio?</Text>
                 <Text style={styles.switchSubtitle}>
@@ -1062,8 +1083,8 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
               <Switch
                 value={sorteio}
                 onValueChange={handleSorteio}
-                trackColor={{ false: colors.border, true: colors.primaryLight }}
-                thumbColor={sorteio ? colors.primary : '#fff'}
+                trackColor={{ false: colors.border, true: colors.primarySoft }}
+                thumbColor={sorteio ? colors.primary : colors.primaryForeground}
               />
             </TouchableOpacity>
           </>
@@ -1097,7 +1118,13 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
         ) : null}
 
         {!usarPacote && !sorteio && (status === 'agendado' || status === 'concluido') ? (
-          <TouchableOpacity style={styles.switchRow} onPress={() => setPago((v) => !v)} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={styles.switchRow}
+            onPress={() => setPago((v) => !v)}
+            activeOpacity={0.8}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: pago }}
+          >
             <View style={{ flex: 1 }}>
               <Text style={styles.switchTitle}>Já foi pago</Text>
               <Text style={styles.switchSubtitle}>
@@ -1107,8 +1134,8 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
             <Switch
               value={pago}
               onValueChange={setPago}
-              trackColor={{ false: colors.border, true: colors.primaryLight }}
-              thumbColor={pago ? colors.primary : '#fff'}
+              trackColor={{ false: colors.border, true: colors.primarySoft }}
+              thumbColor={pago ? colors.primary : colors.primaryForeground}
             />
           </TouchableOpacity>
         ) : null}
@@ -1147,7 +1174,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
 
         <Button title="Salvar" onPress={handleSalvar} style={{ marginTop: spacing.md }} />
         {existente ? (
-          <Button title="Excluir Agendamento" variant="danger" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
+          <Button title="Excluir Agendamento" variant="destructive" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
         ) : null}
       </ScrollView>
 
@@ -1158,61 +1185,96 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row' },
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6, marginTop: 4 },
-  semServicos: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  semServicosText: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },
-  somaText: {
-    color: colors.primaryDark,
-    fontWeight: '600',
-    fontSize: 13,
-    marginTop: 10,
-    marginBottom: spacing.sm,
-  },
-  recalcularWrap: { alignItems: 'center', marginTop: -8, marginBottom: spacing.md },
-  recalcular: { color: colors.primary, fontWeight: '600', fontSize: 13 },
-  erroText: { color: colors.danger, fontSize: 12, marginTop: -12, marginBottom: spacing.sm },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginTop: spacing.sm,
-  },
-  switchTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-  switchSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  avisoConta: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    backgroundColor: colors.surfaceAlt,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    marginTop: spacing.sm,
-  },
-  adicionalHeader: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md, marginBottom: spacing.sm },
-  adicionalTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginLeft: 6 },
-  modalCard: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  modalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
-  modalLabel: { fontSize: 13, color: colors.textSecondary },
-  modalValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    flex: 1,
-    textAlign: 'right',
-    marginLeft: spacing.md,
-  },
-  modalHint: { fontSize: 13, color: colors.textSecondary, marginTop: spacing.md, lineHeight: 18 },
-  modalActions: { flexDirection: 'row', marginTop: spacing.md },
-});
+function createStyles({ colors, spacing, radius, typography }: {
+  colors: ThemeColors;
+  spacing: typeof import('../design-system').spacing;
+  radius: typeof import('../design-system').radius;
+  typography: typeof import('../design-system').typography;
+}) {
+  return StyleSheet.create({
+    row: { flexDirection: 'row' },
+    formSection: { marginBottom: spacing.lg },
+    label: {
+      ...typography.caption,
+      color: colors.mutedForeground,
+      marginBottom: spacing.xs,
+      marginTop: spacing.xs,
+    },
+    semServicos: {
+      backgroundColor: colors.muted,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radius.md,
+      padding: spacing.lg,
+      marginBottom: spacing.sm,
+    },
+    semServicosText: { ...typography.caption, color: colors.mutedForeground },
+    somaText: {
+      ...typography.caption,
+      color: colors.primaryText,
+      marginTop: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    recalcularWrap: { alignItems: 'center', marginTop: -spacing.sm, marginBottom: spacing.lg },
+    recalcular: { ...typography.caption, color: colors.primaryText },
+    erroText: { ...typography.micro, color: colors.destructive, marginTop: -spacing.md, marginBottom: spacing.sm },
+    switchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 64,
+      backgroundColor: colors.muted,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radius.md,
+      padding: spacing.lg,
+      marginTop: spacing.sm,
+    },
+    switchTitle: { ...typography.bodyStrong, color: colors.foreground },
+    switchSubtitle: { ...typography.micro, color: colors.mutedForeground, marginTop: spacing.xs },
+    avisoConta: {
+      ...typography.micro,
+      color: colors.mutedForeground,
+      backgroundColor: colors.muted,
+      padding: spacing.lg,
+      borderRadius: radius.md,
+      marginTop: spacing.sm,
+    },
+    totalRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: spacing.xs,
+    },
+    totalLabel: { ...typography.caption, color: colors.mutedForeground },
+    totalDiscount: { ...typography.caption, color: colors.destructive },
+    totalDivider: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: spacing.xs,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      marginTop: spacing.xs,
+    },
+    totalStrong: { ...typography.bodyStrong, color: colors.foreground },
+    totalValue: { ...typography.bodyStrong, color: colors.primaryText },
+    adicionalHeader: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.sm },
+    adicionalTitle: { ...typography.caption, color: colors.foreground, marginLeft: spacing.sm },
+    modalCard: {
+      backgroundColor: colors.muted,
+      borderRadius: radius.md,
+      padding: spacing.lg,
+    },
+    modalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.xs },
+    modalLabel: { ...typography.caption, color: colors.mutedForeground },
+    modalValue: {
+      ...typography.caption,
+      color: colors.foreground,
+      flex: 1,
+      textAlign: 'right',
+      marginLeft: spacing.lg,
+    },
+    modalHint: { ...typography.caption, color: colors.mutedForeground, marginTop: spacing.lg },
+    modalActions: { flexDirection: 'row', marginTop: spacing.lg },
+  });
+}

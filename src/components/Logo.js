@@ -1,10 +1,22 @@
 import React from 'react';
 import { View, Image, Text, StyleSheet } from 'react-native';
-import { colors } from '../theme/colors';
 
 const LOGO_ASPECT = 366 / 400;
 
-export default function Logo({ size = 72, showName = false }) {
+/**
+ * @param {{
+ *   size?: number;
+ *   showName?: boolean;
+ *   nameColor?: string;
+ *   nameFontFamily?: string;
+ * }} props
+ */
+export default function Logo({
+  size = 72,
+  showName = false,
+  nameColor = '#6D28D9',
+  nameFontFamily = undefined,
+}) {
   const width = size * LOGO_ASPECT;
   return (
     <View style={{ alignItems: 'center' }}>
@@ -13,11 +25,13 @@ export default function Logo({ size = 72, showName = false }) {
         style={{ width, height: size }}
         resizeMode="contain"
       />
-      {showName ? <Text style={styles.nome}>Belle</Text> : null}
+      {showName ? (
+        <Text style={[styles.nome, { color: nameColor, fontFamily: nameFontFamily }]}>Belle</Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  nome: { marginTop: 8, fontSize: 18, fontWeight: '800', color: colors.primary },
+  nome: { marginTop: 8, fontSize: 18, fontWeight: '800' },
 });

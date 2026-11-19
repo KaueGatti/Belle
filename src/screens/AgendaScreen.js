@@ -1,13 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, SectionList, TouchableOpacity, StyleSheet } from 'react-native';
+import { Pressable, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Screen from '../components/Screen';
-import EmptyState from '../components/EmptyState';
-import StatusBadge from '../components/StatusBadge';
-import SegmentedControl from '../components/SegmentedControl';
-import Fab from '../components/Fab';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import {
+  Chip,
+  EmptyState,
+  Header,
+  Screen,
+  StatusChip,
+  useTheme,
+} from '../design-system';
 import { useData } from '../context/DataContext';
-import { colors, spacing, radius } from '../theme/colors';
 import { formatCurrency, formatDateShortWeekday, todayISO } from '../utils/format';
 
 function addDays(iso, days) {
@@ -16,9 +20,16 @@ function addDays(iso, days) {
   return d.toISOString().slice(0, 10);
 }
 
+const FILTROS = [
+  { label: 'Próximos 7 dias', value: 'proximos' },
+  { label: 'Hoje', value: 'hoje' },
+  { label: 'Todos', value: 'todos' },
+];
+
 export default function AgendaScreen({ navigation }) {
   const { agendamentos, compromissos, getCliente, formatAgendamentoServicos } = useData();
-  const [filtro, setFiltro] = useState('proximos'); // proximos | hoje | todos
+  const { colors, radius, spacing, typography } = useTheme();
+  const [filtro, setFiltro] = useState('proximos');
 
   const secoes = useMemo(() => {
     const hoje = todayISO();
@@ -27,182 +38,395 @@ export default function AgendaScreen({ navigation }) {
     let ags = [...agendamentos];
     let cps = [...compromissos];
     if (filtro === 'hoje') {
-      ags = ags.filter((a) => a.data === hoje);
-      cps = cps.filter((c) => c.data === hoje);
+      ags = ags.filter((agendamento) => agendamento.data === hoje);
+      cps = cps.filter((compromisso) => compromisso.data === hoje);
     } else if (filtro === 'proximos') {
-      ags = ags.filter((a) => a.data >= hoje && a.data <= semanaLimite && a.status !== 'cancelado');
-      cps = cps.filter((c) => c.data >= hoje && c.data <= semanaLimite);
+      ags = ags.filter(
+        (agendamento) =>
+          agendamento.data >= hoje &&
+          agendamento.data <= semanaLimite &&
+          agendamento.status !== 'cancelado'
+      );
+      cps = cps.filter(
+        (compromisso) => compromisso.data >= hoje && compromisso.data <= semanaLimite
+      );
     }
 
     const grupos = {};
-    ags.forEach((a) => {
-      if (!grupos[a.data]) grupos[a.data] = [];
-      grupos[a.data].push({ tipo: 'agendamento', chave: `ag-${a.id}`, horaOrdem: a.hora, item: a });
+    ags.forEach((agendamento) => {
+      if (!grupos[agendamento.data]) grupos[agendamento.data] = [];
+      grupos[agendamento.data].push({
+        tipo: 'agendamento',
+        chave: `ag-${agendamento.id}`,
+        horaOrdem: agendamento.hora,
+        item: agendamento,
+      });
     });
-    cps.forEach((c) => {
-      if (!grupos[c.data]) grupos[c.data] = [];
-      grupos[c.data].push({ tipo: 'compromisso', chave: `cp-${c.id}`, horaOrdem: c.horaInicio, item: c });
+    cps.forEach((compromisso) => {
+      if (!grupos[compromisso.data]) grupos[compromisso.data] = [];
+      grupos[compromisso.data].push({
+        tipo: 'compromisso',
+        chave: `cp-${compromisso.id}`,
+        horaOrdem: compromisso.horaInicio,
+        item: compromisso,
+      });
     });
 
     return Object.keys(grupos)
       .sort()
       .map((data) => ({
         title: data,
-        data: grupos[data].sort((a, b) => String(a.horaOrdem).localeCompare(String(b.horaOrdem))),
+        data: grupos[data].sort((a, b) =>
+          String(a.horaOrdem).localeCompare(String(b.horaOrdem))
+        ),
       }));
   }, [agendamentos, compromissos, filtro]);
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <SegmentedControl
-          options={[
-            { label: 'Próximos 7 dias', value: 'proximos' },
-            { label: 'Hoje', value: 'hoje' },
-            { label: 'Todos', value: 'todos' },
-          ]}
-          value={filtro}
-          onChange={setFiltro}
-        />
-      </View>
-
       <SectionList
         sections={secoes}
         keyExtractor={(item) => item.chave}
-        contentContainerStyle={{ padding: spacing.md, paddingBottom: 100 }}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.sm,
+            paddingBottom: spacing.giant,
+          },
+        ]}
         stickySectionHeadersEnabled={false}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View>
+            <Header title="Agenda" subtitle="Seus horários em um só lugar" />
+            <View
+              style={[
+                styles.filters,
+                {
+                  gap: spacing.sm,
+                  marginTop: spacing.sm,
+                  marginBottom: spacing.md,
+                },
+              ]}
+            >
+              {FILTROS.map((option) => (
+                <Chip
+                  key={option.value}
+                  label={option.label}
+                  selected={filtro === option.value}
+                  onPress={() => setFiltro(option.value)}
+                />
+              ))}
+            </View>
+          </View>
+        }
         ListEmptyComponent={
-          <EmptyState
-            icon="calendar-outline"
-            title="Nenhum agendamento"
-            subtitle="Toque no botão + para agendar um horário"
-          />
+          <View style={[styles.empty, { paddingTop: spacing.xxl }]}>
+            <EmptyState
+              icon="calendar-outline"
+              title="Nenhum agendamento"
+              subtitle="Toque no botão + para agendar um horário"
+            />
+          </View>
         }
         renderSectionHeader={({ section }) => (
-          <Text style={styles.sectionTitle}>{formatDateShortWeekday(section.title)}</Text>
+          <View
+            style={[
+              styles.sectionHeader,
+              {
+                borderBottomColor: colors.border,
+                paddingTop: spacing.xxl,
+                paddingBottom: spacing.md,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.sectionTitle,
+                typography.subtitle,
+                { color: colors.foreground },
+              ]}
+            >
+              {formatDateShortWeekday(section.title)}
+            </Text>
+            <Text
+              style={[
+                styles.sectionCount,
+                typography.micro,
+                { color: colors.mutedForeground },
+              ]}
+            >
+              {section.data.length} {section.data.length === 1 ? 'item' : 'itens'}
+            </Text>
+          </View>
         )}
         renderItem={({ item }) =>
           item.tipo === 'compromisso' ? (
             <CompromissoItem
               compromisso={item.item}
-              onPress={() => navigation.navigate('CompromissoForm', { compromissoId: item.item.id })}
+              onPress={() =>
+                navigation.navigate('CompromissoForm', { compromissoId: item.item.id })
+              }
             />
           ) : (
             <AgendamentoItem
               agendamento={item.item}
               getCliente={getCliente}
               formatAgendamentoServicos={formatAgendamentoServicos}
-              onPress={() => navigation.navigate('AgendamentoForm', { agendamentoId: item.item.id })}
+              onPress={() =>
+                navigation.navigate('AgendamentoForm', { agendamentoId: item.item.id })
+              }
             />
           )
         }
       />
 
-      <Fab onPress={() => navigation.navigate('AgendamentoForm', { agendamentoId: null })} />
+      <NewAgendaButton
+        onPress={() => navigation.navigate('AgendamentoForm', { agendamentoId: null })}
+      />
     </Screen>
   );
 }
 
+function NewAgendaButton({ onPress }) {
+  const { colors, gradientBrand, radius, spacing } = useTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Novo agendamento"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.newButton,
+        {
+          borderRadius: radius.full,
+          marginRight: spacing.xl,
+          marginBottom: spacing.xl,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      <LinearGradient
+        colors={gradientBrand}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[
+          styles.newButtonGradient,
+          {
+            borderRadius: radius.full,
+            width: spacing.giant,
+            height: spacing.giant,
+          },
+        ]}
+      >
+        <Ionicons name="add" size={spacing.xxxl} color={colors.primaryForeground} />
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
 function AgendamentoItem({ agendamento, getCliente, formatAgendamentoServicos, onPress }) {
+  const { colors, radius, spacing, typography } = useTheme();
   const cliente = getCliente(agendamento.clienteId);
+
   return (
     <TouchableOpacity
-      style={styles.item}
-      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`Abrir agendamento de ${cliente ? cliente.nome : 'cliente removido'}`}
+      activeOpacity={0.75}
       onPress={onPress}
+      style={({ pressed }) => [
+        styles.agendamentoRow,
+        {
+          backgroundColor: pressed ? colors.muted : colors.card,
+          borderColor: colors.border,
+          borderRadius: radius.lg,
+          padding: spacing.lg,
+          marginTop: spacing.md,
+        },
+      ]}
     >
-      <View style={styles.horaBox}>
-        <Text style={styles.horaText}>{agendamento.hora}</Text>
-      </View>
-      <View style={{ flex: 1, marginLeft: spacing.sm }}>
-        <Text style={styles.cliente}>{cliente ? cliente.nome : 'Cliente removido'}</Text>
-        <Text style={styles.servico}>
-          {formatAgendamentoServicos(agendamento)}
-          {agendamento.duracao ? ` • ${agendamento.duracao} min` : ''}
+      <View
+        style={[
+          styles.timeColumn,
+          {
+            backgroundColor: colors.primarySoft,
+            borderRadius: radius.sm,
+            minWidth: spacing.huge,
+            paddingVertical: spacing.xs,
+            paddingHorizontal: spacing.sm,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.timeText,
+            typography.caption,
+            { color: colors.primaryText },
+          ]}
+        >
+          {agendamento.hora}
         </Text>
       </View>
-      <View style={{ alignItems: 'flex-end' }}>
-        <Text style={styles.valor}>{formatCurrency(agendamento.valor)}</Text>
-        <StatusBadge status={agendamento.status} />
+
+      <View style={[styles.itemBody, { marginLeft: spacing.md }]}>
+        <View style={[styles.itemTitleRow, { gap: spacing.sm }]}>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.clientName,
+              typography.bodyStrong,
+              { color: colors.foreground },
+            ]}
+          >
+            {cliente ? cliente.nome : 'Cliente removido'}
+          </Text>
+          <Text
+            style={[
+              styles.value,
+              typography.caption,
+              { color: colors.foreground },
+            ]}
+          >
+            {formatCurrency(agendamento.valor)}
+          </Text>
+        </View>
+        <Text
+          numberOfLines={2}
+          style={[
+            styles.service,
+            typography.caption,
+            { color: colors.mutedForeground, marginTop: spacing.xs },
+          ]}
+        >
+          {formatAgendamentoServicos(agendamento)}
+          {agendamento.duracao ? ` · ${agendamento.duracao} min` : ''}
+        </Text>
+        <View style={[styles.itemFooter, { marginTop: spacing.md }]}>
+          <StatusChip status={agendamento.status} />
+          <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
+        </View>
       </View>
     </TouchableOpacity>
   );
 }
 
 function CompromissoItem({ compromisso, onPress }) {
+  const { colors, radius, spacing, typography } = useTheme();
+
   return (
     <TouchableOpacity
-      style={[styles.item, styles.compromissoItem]}
-      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`Abrir compromisso ${compromisso.titulo}`}
+      activeOpacity={0.75}
       onPress={onPress}
+      style={({ pressed }) => [
+        styles.compromissoRow,
+        {
+          backgroundColor: pressed ? colors.muted : colors.muted,
+          borderColor: colors.border,
+          borderRadius: radius.lg,
+          padding: spacing.lg,
+          marginTop: spacing.md,
+        },
+      ]}
     >
-      <View style={styles.compromissoHoraBox}>
-        <Text style={styles.compromissoHoraText}>{compromisso.horaInicio}</Text>
+      <View
+        style={[
+          styles.compromissoIcon,
+          {
+            backgroundColor: colors.warningSoft,
+            borderRadius: radius.full,
+            width: spacing.huge,
+            height: spacing.huge,
+          },
+        ]}
+      >
+        <Ionicons name="lock-closed" size={17} color={colors.warning} />
       </View>
-      <View style={{ flex: 1, marginLeft: spacing.sm }}>
-        <Text style={styles.compromissoTitulo}>{compromisso.titulo}</Text>
-        <Text style={styles.compromissoPeriodo}>
+      <View style={[styles.itemBody, { marginLeft: spacing.md }]}>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.clientName,
+            typography.bodyStrong,
+            { color: colors.foreground },
+          ]}
+        >
+          {compromisso.titulo}
+        </Text>
+        <Text
+          style={[
+            styles.service,
+            typography.caption,
+            { color: colors.mutedForeground, marginTop: spacing.xs },
+          ]}
+        >
           {compromisso.horaInicio} – {compromisso.horaFim}
         </Text>
+        <View
+          style={[
+            styles.unavailableBadge,
+            {
+              backgroundColor: colors.warningSoft,
+              borderRadius: radius.full,
+              paddingHorizontal: spacing.sm,
+              paddingVertical: spacing.xs,
+              marginTop: spacing.sm,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.unavailableText,
+              typography.micro,
+              { color: colors.warning },
+            ]}
+          >
+            Indisponível
+          </Text>
+        </View>
       </View>
-      <View style={styles.compromissoBadge}>
-        <Ionicons name="lock-closed" size={11} color={colors.textSecondary} />
-        <Text style={styles.compromissoBadgeText}>Indisponível</Text>
-      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-    textTransform: 'capitalize',
-  },
-  item: {
+  content: {},
+  filters: { flexDirection: 'row', flexWrap: 'wrap' },
+  empty: {},
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
   },
-  horaBox: { backgroundColor: colors.primaryLight, borderRadius: radius.sm, paddingVertical: 8, paddingHorizontal: 10 },
-  horaText: { fontWeight: '700', color: colors.primaryDark },
-  cliente: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  servico: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-  valor: { fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
-  compromissoItem: {
-    backgroundColor: colors.surfaceAlt,
+  sectionTitle: {},
+  sectionCount: {},
+  agendamentoRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderWidth: 1,
+  },
+  timeColumn: { alignItems: 'center' },
+  timeText: {},
+  itemBody: { flex: 1, minWidth: 0 },
+  itemTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  clientName: { flex: 1 },
+  value: {},
+  service: {},
+  itemFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  compromissoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
     borderStyle: 'dashed',
   },
-  compromissoHoraBox: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
-  compromissoHoraText: { fontWeight: '700', color: colors.textSecondary },
-  compromissoTitulo: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  compromissoPeriodo: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-  compromissoBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-  },
-  compromissoBadgeText: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
+  compromissoIcon: { alignItems: 'center', justifyContent: 'center' },
+  unavailableBadge: { alignSelf: 'flex-start' },
+  unavailableText: {},
+  newButton: { position: 'absolute', right: 0, bottom: 0 },
+  newButtonGradient: { alignItems: 'center', justifyContent: 'center' },
 });

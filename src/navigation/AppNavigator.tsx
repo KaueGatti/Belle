@@ -5,7 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { useTheme } from '../design-system';
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import type { TabParamList, StackParamList } from '../types/navigation';
 
@@ -65,16 +65,23 @@ function irParaRaizDaAba() {
 }
 
 function useStackScreenOptions(): NativeStackNavigationOptions {
+  const { colors, typography } = useTheme();
   return {
-    headerStyle: { backgroundColor: colors.surface },
-    headerTintColor: colors.textPrimary,
-    headerTitleStyle: { fontWeight: '700' },
+    headerStyle: { backgroundColor: colors.card },
+    headerTintColor: colors.foreground,
+    headerTitleStyle: {
+      color: colors.foreground,
+      fontFamily: typography.subtitle.fontFamily,
+      fontWeight: '700',
+    },
     headerShadowVisible: false,
     ...(Platform.OS === 'android' ? { statusBarTranslucent: true } : {}),
     contentStyle: { backgroundColor: colors.background },
     headerRight: () => (
       <TouchableOpacity onPress={irParaRaizDaAba} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-        <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '700' }}>Sair</Text>
+        <Text style={{ color: colors.primaryText, fontFamily: typography.caption.fontFamily, fontSize: typography.caption.fontSize, fontWeight: '700' }}>
+          Sair
+        </Text>
       </TouchableOpacity>
     ),
   };
@@ -209,6 +216,7 @@ const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 
 export default function AppNavigator() {
   const insets = useSafeAreaInsets();
+  const { colors, typography } = useTheme();
   const tabBarHeight = 62 + insets.bottom;
 
   return (
@@ -229,15 +237,19 @@ export default function AppNavigator() {
           screenOptions={({ route }) => ({
             headerShown: false,
             tabBarActiveTintColor: colors.primary,
-            tabBarInactiveTintColor: colors.textSecondary,
+            tabBarInactiveTintColor: colors.mutedForeground,
             tabBarStyle: {
-              backgroundColor: colors.surface,
+              backgroundColor: colors.card,
               borderTopColor: colors.border,
               height: tabBarHeight,
               paddingBottom: 8 + insets.bottom,
               paddingTop: 6,
             },
-            tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+            tabBarLabelStyle: {
+              fontFamily: typography.micro.fontFamily,
+              fontSize: typography.micro.fontSize,
+              fontWeight: '600',
+            },
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons
                 name={`${ICONS[route.name]}${focused ? '' : '-outline'}` as keyof typeof Ionicons.glyphMap}

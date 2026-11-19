@@ -1,17 +1,14 @@
 import React, { useMemo } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Screen from '../components/Screen';
-import EmptyState from '../components/EmptyState';
-import Fab from '../components/Fab';
+import { EmptyState, ListItemCard, Screen, useTheme } from '../design-system';
 import { useData } from '../context/DataContext';
-import { colors, spacing, radius } from '../theme/colors';
 import { formatCurrency } from '../utils/format';
 
 const TIPO_LABEL = { receita: 'Receita', despesa: 'Despesa', ambos: 'Receita e Despesa' };
-const TIPO_COR = { receita: colors.success, despesa: colors.danger, ambos: colors.info };
 
 export default function CentroCustoScreen({ navigation }) {
+  const { colors, radius, spacing, typography } = useTheme();
   const { centrosCusto, contas } = useData();
 
   const lista = useMemo(() => {
@@ -25,16 +22,24 @@ export default function CentroCustoScreen({ navigation }) {
       });
   }, [centrosCusto, contas]);
 
+  const tipoCores = {
+    receita: { fg: colors.success, bg: colors.successSoft },
+    despesa: { fg: colors.destructive, bg: colors.destructiveSoft },
+    ambos: { fg: colors.info, bg: colors.infoSoft },
+  };
+
   return (
     <Screen>
-      <View style={styles.header}>
-        <Text style={styles.subtitle}>Organize suas receitas e despesas por categoria</Text>
-      </View>
-
       <FlatList
         data={lista}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ padding: spacing.md, paddingBottom: 100 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 100 }}
+        ListHeaderComponent={
+          <Text style={[styles.subtitle, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily, marginBottom: spacing.lg }]}>
+            Organize suas receitas e despesas por categoria
+          </Text>
+        }
         ListEmptyComponent={
           <EmptyState
             icon="pricetags-outline"
@@ -42,46 +47,73 @@ export default function CentroCustoScreen({ navigation }) {
             subtitle="Toque no botão + para criar categorias como Serviços, Produtos, Aluguel..."
           />
         }
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.item}
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('CentroCustoForm', { centroCustoId: item.id })}
-          >
-            <View style={[styles.icone, { backgroundColor: TIPO_COR[item.tipo] + '22' }]}>
-              <Ionicons name="pricetag-outline" size={20} color={TIPO_COR[item.tipo]} />
+        renderItem={({ item }) => {
+          const tone = tipoCores[item.tipo] || tipoCores.ambos;
+          return (
+            <View style={{ marginBottom: spacing.md }}>
+              <ListItemCard
+                title={item.nome}
+                subtitle={`${TIPO_LABEL[item.tipo]} • ${item.quantidade} conta${item.quantidade === 1 ? '' : 's'}`}
+                leading={
+                  <View style={[styles.icone, { backgroundColor: tone.bg, borderRadius: radius.full }]}>
+                    <Ionicons name="pricetag-outline" size={20} color={tone.fg} />
+                  </View>
+                }
+                trailing={
+                  <Text style={[styles.total, { color: colors.foreground, fontFamily: typography.bodyStrong.fontFamily }]}>
+                    {formatCurrency(item.total)}
+                  </Text>
+                }
+                onPress={() => navigation.navigate('CentroCustoForm', { centroCustoId: item.id })}
+              />
             </View>
-            <View style={{ flex: 1, marginLeft: spacing.sm }}>
-              <Text style={styles.nome}>{item.nome}</Text>
-              <Text style={styles.meta}>
-                {TIPO_LABEL[item.tipo]} • {item.quantidade} conta{item.quantidade === 1 ? '' : 's'}
-              </Text>
-            </View>
-            <Text style={styles.total}>{formatCurrency(item.total)}</Text>
-          </TouchableOpacity>
-        )}
+          );
+        }}
       />
-
-      <Fab onPress={() => navigation.navigate('CentroCustoForm', { centroCustoId: null })} />
+      <FloatingActionButton
+        onPress={() => navigation.navigate('CentroCustoForm', { centroCustoId: null })}
+      />
     </Screen>
   );
 }
 
+function FloatingActionButton({ onPress }) {
+  const { colors, radius, spacing } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Adicionar centro de custo"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.fab,
+        {
+          backgroundColor: pressed ? colors.primaryPressed : colors.primary,
+          borderRadius: radius.full,
+          right: spacing.xl,
+          bottom: spacing.xxl,
+        },
+      ]}
+    >
+      <Ionicons name="add" size={28} color={colors.primaryForeground} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
-  subtitle: { fontSize: 13, color: colors.textSecondary, marginBottom: spacing.sm },
-  item: {
-    flexDirection: 'row',
+  icone: {
+    width: 40,
+    height: 40,
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    justifyContent: 'center',
   },
-  icone: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  nome: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  meta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  total: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  total: { fontSize: 15, fontWeight: '700' },
+  subtitle: { fontSize: 14, fontWeight: '600' },
+  fab: {
+    position: 'absolute',
+    width: 56,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 5,
+  },
 });

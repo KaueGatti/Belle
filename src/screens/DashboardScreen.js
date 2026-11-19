@@ -1,266 +1,506 @@
-import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Animated } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { useMemo, useState } from 'react';
+import {
+  Alert,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Screen from '../components/Screen';
-import Card from '../components/Card';
-import EmptyState from '../components/EmptyState';
-import PeriodFilter from '../components/PeriodFilter';
+
+import {
+  Button,
+  Card,
+  EmptyState,
+  PeriodFilter,
+  Screen,
+  Skeleton,
+  StatusChip,
+  useTheme,
+} from '../design-system';
 import { useData } from '../context/DataContext';
-import { colors, spacing, radius } from '../theme/colors';
-import { formatCurrency, formatDateShortWeekday, todayISO, contaInPeriodo } from '../utils/format';
+import {
+  contaInPeriodo,
+  dateToISO,
+  formatCurrency,
+  formatDateBR,
+  formatDateShortWeekday,
+  todayISO,
+} from '../utils/format';
+
+function dataDeHoje() {
+  const texto = new Date().toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+function momentoDoAgendamento(agendamento) {
+  const hoje = todayISO();
+  if (agendamento.data === hoje) return `Hoje · ${agendamento.hora}`;
+  const amanha = new Date();
+  amanha.setDate(amanha.getDate() + 1);
+  if (agendamento.data === dateToISO(amanha)) {
+    return `Amanhã · ${agendamento.hora}`;
+  }
+  return `${formatDateShortWeekday(agendamento.data)} · ${agendamento.hora}`;
+}
+
+function numeroWhatsApp(telefone) {
+  const digitos = String(telefone || '').replace(/\D/g, '');
+  if (digitos.length === 10 || digitos.length === 11) return `55${digitos}`;
+  if (digitos.startsWith('55') && (digitos.length === 12 || digitos.length === 13)) {
+    return digitos;
+  }
+  return null;
+}
+
+function descricaoServico(agendamento, formatAgendamentoServicos) {
+  const servicos = formatAgendamentoServicos(agendamento);
+  if (agendamento.duracao) return `${servicos} · ${agendamento.duracao} min`;
+  return servicos;
+}
 
 export default function DashboardScreen({ navigation }) {
-  const { contas, agendamentos, clientes, getCliente, formatAgendamentoServicos } = useData();
+  const {
+    contas,
+    agendamentos,
+    clientes,
+    getCliente,
+    formatAgendamentoServicos,
+    loading,
+  } = useData();
+  const { colors, radius, spacing, typography } = useTheme();
   const [periodo, setPeriodo] = useState(null);
 
-  const heroScale = useRef(new Animated.Value(0.96)).current;
-  const heroOpacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(heroOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
-      Animated.spring(heroScale, { toValue: 1, speed: 10, bounciness: 8, useNativeDriver: true }),
-    ]).start();
-  }, [heroOpacity, heroScale]);
-
   const resumo = useMemo(() => {
-    const noPeriodo = contas.filter((c) => contaInPeriodo(c, periodo));
+    const noPeriodo = contas.filter((conta) => contaInPeriodo(conta, periodo));
     const aReceber = noPeriodo
-      .filter((c) => c.tipo === 'receber' && c.status === 'pendente')
-      .reduce((sum, c) => sum + Number(c.valor || 0), 0);
+      .filter((conta) => conta.tipo === 'receber' && conta.status === 'pendente')
+      .reduce((soma, conta) => soma + Number(conta.valor || 0), 0);
     const aPagar = noPeriodo
-      .filter((c) => c.tipo === 'pagar' && c.status === 'pendente')
-      .reduce((sum, c) => sum + Number(c.valor || 0), 0);
+      .filter((conta) => conta.tipo === 'pagar' && conta.status === 'pendente')
+      .reduce((soma, conta) => soma + Number(conta.valor || 0), 0);
     return { aReceber, aPagar, saldo: aReceber - aPagar };
   }, [contas, periodo]);
 
   const proximos = useMemo(() => {
     const hoje = todayISO();
     return agendamentos
-      .filter((a) => a.status === 'agendado' && a.data >= hoje)
+      .filter((agendamento) => agendamento.status === 'agendado' && agendamento.data >= hoje)
       .sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora))
       .slice(0, 5);
   }, [agendamentos]);
 
-  const agendamentosHoje = agendamentos.filter((a) => a.data === todayISO() && a.status !== 'cancelado').length;
+  const agendamentosHoje = useMemo(
+    () => agendamentos.filter((agendamento) => agendamento.data === todayISO() && agendamento.status !== 'cancelado').length,
+    [agendamentos]
+  );
+
+  const pendencias = useMemo(
+    () => contas.filter((conta) => conta.status === 'pendente').length,
+    [contas]
+  );
+
+  function abrirAgenda() {
+    navigation.navigate('AgendaTab');
+  }
+
+  async function enviarWhatsApp(agendamento) {
+    const cliente = getCliente(agendamento.clienteId);
+    const numero = numeroWhatsApp(cliente?.telefone);
+    if (!cliente || !numero) return;
+
+    const mensagem = `Olá, ${cliente.nome}! Aqui é do Belle. Sobre seu agendamento de ${formatDateBR(
+      agendamento.data
+    )} às ${agendamento.hora}: `;
+    const url = `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`;
+
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert(
+        'Não foi possível abrir o WhatsApp',
+        'Verifique se o WhatsApp está instalado e tente novamente.'
+      );
+    }
+  }
+
+  if (loading) return <DashboardSkeleton />;
+
+  const proximo = proximos[0];
+  const proximoCliente = proximo ? getCliente(proximo.clienteId) : null;
+  const totalFinanceiro = resumo.aReceber + resumo.aPagar;
+  const percentualReceber = totalFinanceiro > 0 ? (resumo.aReceber / totalFinanceiro) * 100 : 0;
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Animated.View style={{ opacity: heroOpacity, transform: [{ scale: heroScale }] }}>
-          <LinearGradient
-            colors={[colors.primary, colors.accent]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.hero}
+      <ScrollView
+        contentContainerStyle={[styles.content, { padding: spacing.lg, paddingBottom: spacing.giant }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topbar}>
+          <View style={styles.topbarText}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.dateTitle, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily }]}
+            >
+              {dataDeHoje()}
+            </Text>
+            <Text style={[styles.topbarSubtitle, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}>
+              Resumo do seu negócio
+            </Text>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Abrir configurações"
+            onPress={() => navigation.navigate('Configuracoes')}
+            style={({ pressed }) => [
+              styles.iconButton,
+              {
+                backgroundColor: pressed ? colors.muted : colors.card,
+                borderColor: colors.border,
+                borderRadius: radius.full,
+              },
+            ]}
           >
-            <View style={styles.heroHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.heroGreeting}>Olá!</Text>
-                <Text style={styles.heroSub}>Resumo do seu negócio</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.settingsBtn}
-                onPress={() => navigation.navigate('Configuracoes')}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="settings-outline" size={22} color={colors.textInverse} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.heroStats}>
-              <HeroStat label="A receber" value={formatCurrency(resumo.aReceber)} />
-              <View style={styles.heroDivider} />
-              <HeroStat label="A pagar" value={formatCurrency(resumo.aPagar)} />
-              <View style={styles.heroDivider} />
-              <HeroStat label="Saldo" value={formatCurrency(resumo.saldo)} />
-            </View>
-          </LinearGradient>
-        </Animated.View>
-
-        <View style={styles.periodoWrap}>
-          <PeriodFilter value={periodo} onChange={setPeriodo} />
+            <Ionicons name="settings-outline" size={22} color={colors.mutedForeground} />
+          </TouchableOpacity>
         </View>
 
+        {proximo ? (
+          <Card style={[styles.sectionCard, { marginTop: spacing.lg }]}>
+            <View style={styles.cardHeaderRow}>
+              <Text style={[styles.cardEyebrow, { color: colors.primaryText, fontFamily: typography.caption.fontFamily }]}>
+                Próximo atendimento
+              </Text>
+              <StatusChip status={proximo.status} />
+            </View>
+
+            <View style={[styles.timePill, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>
+              <Ionicons name="time-outline" size={15} color={colors.primaryText} />
+              <Text style={[styles.timePillText, { color: colors.primaryText, fontFamily: typography.caption.fontFamily }]}>
+                {momentoDoAgendamento(proximo)}
+              </Text>
+            </View>
+
+            <View style={styles.clientValueRow}>
+              <View style={styles.clientInfo}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.clientName, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily }]}
+                >
+                  {proximoCliente?.nome || 'Cliente'}
+                </Text>
+                <Text
+                  numberOfLines={2}
+                  style={[styles.serviceText, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}
+                >
+                  {descricaoServico(proximo, formatAgendamentoServicos)}
+                </Text>
+              </View>
+              <Text style={[styles.valueText, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily }]}>
+                {formatCurrency(proximo.valor)}
+              </Text>
+            </View>
+
+            {numeroWhatsApp(proximoCliente?.telefone) ? (
+              <Button
+                title="Enviar mensagem pelo WhatsApp"
+                variant="outline"
+                size="md"
+                fullWidth={false}
+                onPress={() => enviarWhatsApp(proximo)}
+                icon={<Ionicons name="logo-whatsapp" size={19} color={colors.primaryText} />}
+                accessibilityLabel={`Enviar mensagem para ${proximoCliente.nome} pelo WhatsApp`}
+                style={[styles.whatsappButton, { marginTop: spacing.lg }]}
+              />
+            ) : null}
+          </Card>
+        ) : null}
+
+        <Card style={[styles.sectionCard, { marginTop: spacing.lg }]}>
+          <View style={styles.financialHeader}>
+            <View style={styles.financialTitleWrap}>
+              <Text style={[styles.cardTitle, { color: colors.foreground, fontFamily: typography.bodyStrong.fontFamily }]}>
+                Resumo financeiro
+              </Text>
+              <Text style={[styles.cardSubtitle, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}>
+                Saldo do período selecionado
+              </Text>
+            </View>
+            <View style={[styles.saldoBadge, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>
+              <Text style={[styles.saldoBadgeText, { color: colors.primaryText, fontFamily: typography.caption.fontFamily }]}>
+                {formatCurrency(resumo.saldo)}
+              </Text>
+            </View>
+          </View>
+
+          <PeriodFilter value={periodo} onChange={setPeriodo} />
+
+          <View style={[styles.financialValues, { marginTop: spacing.lg }]}>
+            <FinancialMetric
+              icon="arrow-down-circle-outline"
+              label="A receber"
+              value={formatCurrency(resumo.aReceber)}
+              color={colors.success}
+              backgroundColor={colors.successSoft}
+            />
+            <FinancialMetric
+              icon="arrow-up-circle-outline"
+              label="A pagar"
+              value={formatCurrency(resumo.aPagar)}
+              color={colors.warning}
+              backgroundColor={colors.warningSoft}
+            />
+          </View>
+
+          <View style={[styles.progressTrack, { backgroundColor: colors.muted, borderRadius: radius.full }]}>
+            <View
+              style={[
+                styles.progressReceive,
+                {
+                  backgroundColor: colors.primary,
+                  borderRadius: radius.full,
+                  width: `${percentualReceber}%`,
+                },
+              ]}
+            />
+          </View>
+        </Card>
+
         <View style={styles.quickRow}>
-          <QuickStat icon="people-outline" value={clientes.length} label="Clientes" />
-          <QuickStat icon="today-outline" value={agendamentosHoje} label="Hoje" />
-          <QuickStat
-            icon="list-outline"
-            value={contas.filter((c) => c.status === 'pendente').length}
-            label="Pendências"
-          />
+          <QuickStat icon="people-outline" label="Clientes" value={clientes.length} />
+          <QuickStat icon="calendar-outline" label="Hoje" value={agendamentosHoje} />
+          <QuickStat icon="time-outline" label="Pendências" value={pendencias} />
         </View>
 
         <View style={styles.sectionHeader}>
-          <View style={styles.sectionTitleWrap}>
-            <LinearGradient
-              colors={[colors.primary, colors.accent]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.sectionDot}
-            />
-            <Text style={styles.sectionTitle}>Próximos agendamentos</Text>
-          </View>
-          <TouchableOpacity onPress={() => navigation.navigate('AgendaTab')}>
-            <Text style={styles.sectionLink}>Ver agenda</Text>
+          <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily }]}>
+            Próximos agendamentos
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Ver todos os agendamentos"
+            onPress={abrirAgenda}
+            hitSlop={8}
+          >
+            <Text style={[styles.sectionLink, { color: colors.primaryText, fontFamily: typography.caption.fontFamily }]}>
+              Ver todos
+            </Text>
           </TouchableOpacity>
         </View>
 
         {proximos.length === 0 ? (
           <EmptyState
             icon="calendar-outline"
-            title="Nenhum agendamento futuro"
-            subtitle="Adicione um novo agendamento na aba Agenda"
+            title="Nenhum agendamento próximo"
+            subtitle="Toque no botão + para agendar um horário"
+            actionLabel="Ver agenda"
+            onAction={abrirAgenda}
           />
         ) : (
-          proximos.map((a) => {
-            const cliente = getCliente(a.clienteId);
-            return (
-              <TouchableOpacity
-                key={a.id}
-                activeOpacity={0.7}
-                onPress={() =>
-                  navigation.navigate('AgendaTab', {
-                    screen: 'AgendamentoForm',
-                    params: { agendamentoId: a.id },
-                    initial: false,
-                  })
-                }
-              >
-                <Card style={styles.agendamentoCard}>
-                  <LinearGradient
-                    colors={[colors.primary, colors.accent]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.agendamentoDate}
-                  >
-                    <Text style={styles.agendamentoDateData}>{formatDateShortWeekday(a.data)}</Text>
-                    <Text style={styles.agendamentoDateText}>{a.hora}</Text>
-                  </LinearGradient>
-                  <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                    <Text style={styles.agendamentoCliente}>{cliente ? cliente.nome : 'Cliente removido'}</Text>
-                    <Text style={styles.agendamentoServico}>{formatAgendamentoServicos(a)}</Text>
+          <View style={[styles.timeline, { borderTopColor: colors.border }]}>
+            {proximos.map((agendamento, index) => {
+              const cliente = getCliente(agendamento.clienteId);
+              return (
+                <TouchableOpacity
+                  key={agendamento.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver agendamento de ${cliente?.nome || 'cliente'}`}
+                  activeOpacity={0.75}
+                  onPress={abrirAgenda}
+                  style={[
+                    styles.timelineItem,
+                    {
+                      borderBottomColor: colors.border,
+                      borderBottomWidth: index === proximos.length - 1 ? 0 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.timelineTime, { color: colors.foreground, fontFamily: typography.caption.fontFamily }]}>
+                    {agendamento.hora}
+                  </Text>
+                  <View style={styles.timelineBody}>
+                    <View style={styles.timelineTitleRow}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.timelineClient, { color: colors.foreground, fontFamily: typography.bodyStrong.fontFamily }]}
+                      >
+                        {cliente?.nome || 'Cliente'}
+                      </Text>
+                      <Text style={[styles.timelineValue, { color: colors.foreground, fontFamily: typography.caption.fontFamily }]}>
+                        {formatCurrency(agendamento.valor)}
+                      </Text>
+                    </View>
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.timelineService, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}
+                    >
+                      {descricaoServico(agendamento, formatAgendamentoServicos)}
+                    </Text>
+                    <View style={styles.timelineFooter}>
+                      <StatusChip status={agendamento.status} />
+                      {numeroWhatsApp(cliente?.telefone) ? (
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={`Enviar mensagem para ${cliente.nome} pelo WhatsApp`}
+                          onPress={() => enviarWhatsApp(agendamento)}
+                          style={({ pressed }) => [
+                            styles.whatsappLink,
+                            {
+                              borderColor: colors.border,
+                              borderRadius: radius.sm,
+                              backgroundColor: pressed ? colors.muted : colors.card,
+                            },
+                          ]}
+                        >
+                          <Ionicons name="logo-whatsapp" size={17} color={colors.success} />
+                          <Text style={[styles.whatsappLinkText, { color: colors.foreground, fontFamily: typography.micro.fontFamily }]}>
+                            WhatsApp
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
                   </View>
-                  <Text style={styles.agendamentoValor}>{formatCurrency(a.valor)}</Text>
-                </Card>
-              </TouchableOpacity>
-            );
-          })
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         )}
       </ScrollView>
     </Screen>
   );
 }
 
-function HeroStat({ label, value }) {
+function FinancialMetric({ icon, label, value, color, backgroundColor }) {
+  const { colors, radius, typography } = useTheme();
   return (
-    <View style={styles.heroStat}>
-      <Text style={styles.heroStatLabel}>{label}</Text>
-      <Text style={styles.heroStatValue}>{value}</Text>
+    <View style={styles.metric}>
+      <View style={[styles.metricIcon, { backgroundColor, borderRadius: radius.full }]}>
+        <Ionicons name={icon} size={18} color={color} />
+      </View>
+      <View style={styles.metricTextWrap}>
+        <Text style={[styles.metricLabel, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}>
+          {label}
+        </Text>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          style={[styles.metricValue, { color, fontFamily: typography.bodyStrong.fontFamily }]}
+        >
+          {value}
+        </Text>
+      </View>
     </View>
   );
 }
 
-function QuickStat({ icon, value, label }) {
+function QuickStat({ icon, label, value }) {
+  const { colors, radius, typography } = useTheme();
   return (
-    <View style={styles.quickStat}>
-      <LinearGradient
-        colors={[colors.primaryLight, colors.surfaceAlt]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.quickIconWrap}
-      >
+    <Card padding={12} style={styles.quickStat}>
+      <View style={[styles.quickIcon, { backgroundColor: colors.primarySoft, borderRadius: radius.full }]}>
         <Ionicons name={icon} size={18} color={colors.primary} />
-      </LinearGradient>
-      <Text style={styles.quickValue}>{value}</Text>
-      <Text style={styles.quickLabel}>{label}</Text>
-    </View>
+      </View>
+      <Text style={[styles.quickValue, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily }]}>
+        {value}
+      </Text>
+      <Text
+        numberOfLines={1}
+        style={[styles.quickLabel, { color: colors.mutedForeground, fontFamily: typography.micro.fontFamily }]}
+      >
+        {label}
+      </Text>
+    </Card>
+  );
+}
+
+function DashboardSkeleton() {
+  const { colors, radius, spacing } = useTheme();
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={[styles.content, { padding: spacing.lg }]}>
+        <View style={styles.topbar}>
+          <View style={styles.topbarText}>
+            <Skeleton width={210} height={22} borderRadius={radius.sm} />
+            <View style={{ height: spacing.sm }} />
+            <Skeleton width={150} height={16} borderRadius={radius.sm} />
+          </View>
+          <Skeleton width={44} height={44} borderRadius={radius.full} />
+        </View>
+        <View style={[styles.skeletonCard, { marginTop: spacing.lg, backgroundColor: colors.card, borderRadius: radius.lg }]}>
+          <Skeleton width="45%" height={18} />
+          <View style={{ height: spacing.lg }} />
+          <Skeleton width="70%" height={22} />
+          <View style={{ height: spacing.sm }} />
+          <Skeleton width="90%" height={16} />
+        </View>
+        <View style={[styles.skeletonCard, { marginTop: spacing.lg, backgroundColor: colors.card, borderRadius: radius.lg }]}>
+          <Skeleton width="55%" height={22} />
+          <View style={{ height: spacing.xl }} />
+          <Skeleton width="100%" height={44} borderRadius={radius.md} />
+        </View>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.md, paddingBottom: 100 },
-  hero: {
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  heroHeader: { flexDirection: 'row', alignItems: 'center' },
-  settingsBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginLeft: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-  heroGreeting: { fontSize: 24, fontWeight: '800', color: colors.textInverse },
-  heroSub: { fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  heroStats: {
-    flexDirection: 'row',
-    marginTop: spacing.lg,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.25)',
-  },
-  heroStat: { flex: 1, alignItems: 'center' },
-  heroStatLabel: { fontSize: 11, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
-  heroStatValue: { fontSize: 15, fontWeight: '800', color: colors.textInverse, marginTop: 3 },
-  heroDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.3)' },
-  periodoWrap: { marginTop: spacing.md },
-  quickRow: { flexDirection: 'row', marginTop: spacing.md, gap: spacing.sm },  quickStat: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-  },
-  quickIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  quickValue: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-  quickLabel: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  sectionTitleWrap: { flexDirection: 'row', alignItems: 'center' },
-  sectionDot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  sectionLink: { fontSize: 13, fontWeight: '600', color: colors.primary },
-  agendamentoCard: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
-  agendamentoDate: {
-    minWidth: 84,
-    flexShrink: 0,
-    borderRadius: radius.sm,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  agendamentoDateData: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  agendamentoDateText: { fontWeight: '800', color: colors.textInverse, fontSize: 15, marginTop: 2 },
-  agendamentoCliente: { fontWeight: '700', color: colors.textPrimary, fontSize: 14 },
-  agendamentoServico: { color: colors.textSecondary, fontSize: 12, marginTop: 1 },
-  agendamentoValor: { fontWeight: '700', color: colors.textPrimary },
+  content: { flexGrow: 1 },
+  topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topbarText: { flex: 1, paddingRight: 12 },
+  dateTitle: { fontSize: 18, lineHeight: 24 },
+  topbarSubtitle: { fontSize: 14, marginTop: 2 },
+  iconButton: { width: 44, height: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  sectionCard: { width: '100%' },
+  cardHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  cardEyebrow: { fontSize: 14 },
+  timePill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, marginTop: 14 },
+  timePillText: { fontSize: 14, marginLeft: 5 },
+  clientValueRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 16 },
+  clientInfo: { flex: 1, minWidth: 0 },
+  clientName: { fontSize: 18, lineHeight: 24 },
+  serviceText: { fontSize: 14, lineHeight: 20, marginTop: 4 },
+  valueText: { fontSize: 18, lineHeight: 24 },
+  whatsappButton: { alignSelf: 'flex-start' },
+  financialHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 },
+  financialTitleWrap: { flex: 1 },
+  cardTitle: { fontSize: 16, lineHeight: 24 },
+  cardSubtitle: { fontSize: 14, lineHeight: 20, marginTop: 2 },
+  saldoBadge: { paddingHorizontal: 10, paddingVertical: 6 },
+  saldoBadgeText: { fontSize: 14 },
+  financialValues: { flexDirection: 'row', gap: 12 },
+  metric: { flex: 1, minWidth: 0 },
+  metricIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  metricTextWrap: { marginTop: 7 },
+  metricLabel: { fontSize: 13, lineHeight: 18 },
+  metricValue: { fontSize: 16, lineHeight: 22, marginTop: 1 },
+  progressTrack: { height: 8, overflow: 'hidden', marginTop: 18 },
+  progressReceive: { height: 8, minWidth: 0 },
+  quickRow: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  quickStat: { flex: 1, alignItems: 'center' },
+  quickIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  quickValue: { fontSize: 18, lineHeight: 24, marginTop: 8 },
+  quickLabel: { fontSize: 12, lineHeight: 16, marginTop: 2, textAlign: 'center' },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 28, marginBottom: 12 },
+  sectionTitle: { fontSize: 18, lineHeight: 24 },
+  sectionLink: { fontSize: 14 },
+  timeline: { borderTopWidth: 1 },
+  timelineItem: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 16 },
+  timelineTime: { width: 52, fontSize: 14, paddingTop: 2 },
+  timelineBody: { flex: 1, minWidth: 0 },
+  timelineTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  timelineClient: { flex: 1, fontSize: 16, lineHeight: 22 },
+  timelineValue: { fontSize: 14, lineHeight: 20 },
+  timelineService: { fontSize: 14, lineHeight: 20, marginTop: 2 },
+  timelineFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 10 },
+  whatsappLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderWidth: 1 },
+  whatsappLinkText: { fontSize: 12, marginLeft: 6 },
+  skeletonCard: { width: '100%', padding: 20 },
 });

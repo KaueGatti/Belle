@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Modal, View, Text, TouchableOpacity, Pressable, StyleSheet, Animated, ScrollView, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme/colors';
+import { useTheme } from '../design-system';
 
 export interface SpeedDialAction {
   key: string;
@@ -19,6 +19,7 @@ interface SpeedDialProps {
 // Botão de menu flutuante (esquerda): ao tocar, abre um painel compressível com scroll
 // listando as ações (ordem do array = de baixo para cima). Estilizado no design do app.
 export default function SpeedDial({ actions, bottomOffset = 0 }: SpeedDialProps) {
+  const { colors, gradientBrand, radius, spacing, typography } = useTheme();
   const [open, setOpen] = useState(false);
   const { height } = useWindowDimensions();
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -45,9 +46,18 @@ export default function SpeedDial({ actions, bottomOffset = 0 }: SpeedDialProps)
   return (
     <>
       <Modal visible={open} transparent animationType="none" onRequestClose={closeMenu}>
-        <Pressable style={styles.backdrop} onPress={closeMenu}>
+        <Pressable style={[styles.backdrop, { backgroundColor: `${colors.foreground}73` }]} onPress={closeMenu}>
           <Animated.View style={[styles.overlay, { opacity: fadeAnim }]}>
-            <Animated.View style={[styles.panel, { paddingBottom: bottomOffset + 30, paddingLeft: 26, maxHeight: height * 0.88 }]}>
+            <Animated.View
+              style={[
+                styles.panel,
+                {
+                  paddingBottom: bottomOffset + spacing.xxxl,
+                  paddingLeft: spacing.xxl,
+                  maxHeight: height * 0.88,
+                },
+              ]}
+            >
               <ScrollView
                 style={styles.scrollView}
                 showsVerticalScrollIndicator={false}
@@ -68,12 +78,43 @@ export default function SpeedDial({ actions, bottomOffset = 0 }: SpeedDialProps)
                         },
                       ]}
                     >
-                      <TouchableOpacity style={styles.actionRow} onPress={() => handleAction(action)} activeOpacity={0.85}>
-                        <View style={styles.actionIconWrap}>
-                          <Ionicons name={action.icon} size={20} color={colors.primary} />
+                      <TouchableOpacity
+                        style={[styles.actionRow, { marginBottom: spacing.md }]}
+                        onPress={() => handleAction(action)}
+                        activeOpacity={0.85}
+                      >
+                        <View
+                          style={[
+                            styles.actionIconWrap,
+                            {
+                              backgroundColor: colors.card,
+                              borderRadius: radius.full,
+                              marginRight: spacing.sm,
+                            },
+                          ]}
+                        >
+                          <Ionicons name={action.icon} size={spacing.xl} color={colors.primary} />
                         </View>
-                        <View style={styles.actionLabel}>
-                          <Text style={styles.actionText}>{action.label}</Text>
+                        <View
+                          style={[
+                            styles.actionLabel,
+                            {
+                              backgroundColor: colors.card,
+                              borderRadius: radius.full,
+                              paddingHorizontal: spacing.md,
+                              paddingVertical: spacing.sm,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.actionText,
+                              typography.caption,
+                              { color: colors.foreground },
+                            ]}
+                          >
+                            {action.label}
+                          </Text>
                         </View>
                       </TouchableOpacity>
                     </Animated.View>
@@ -85,15 +126,21 @@ export default function SpeedDial({ actions, bottomOffset = 0 }: SpeedDialProps)
         </Pressable>
       </Modal>
 
-      <Animated.View style={[styles.fabWrap, { bottom: bottomOffset + 20 }]}>
-        <TouchableOpacity activeOpacity={0.9} onPress={open ? closeMenu : openMenu} style={{ borderRadius: radius.pill }}>
+      <Animated.View style={[styles.fabWrap, { bottom: bottomOffset + spacing.xl }]}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={open ? 'Fechar menu de ações' : 'Abrir menu de ações'}
+          activeOpacity={0.9}
+          onPress={open ? closeMenu : openMenu}
+          style={{ borderRadius: radius.full }}
+        >
           <LinearGradient
-            colors={[colors.primary, colors.accent]}
+            colors={gradientBrand}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.fab}
+            style={[styles.fab, { borderRadius: radius.full }]}
           >
-            <Ionicons name={open ? 'close' : 'menu'} size={28} color={colors.textInverse} />
+            <Ionicons name={open ? 'close' : 'menu'} size={spacing.xxl} color={colors.primaryForeground} />
           </LinearGradient>
         </TouchableOpacity>
       </Animated.View>
@@ -102,11 +149,10 @@ export default function SpeedDial({ actions, bottomOffset = 0 }: SpeedDialProps)
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(46,33,38,0.45)' },
+  backdrop: { flex: 1 },
   overlay: { flex: 1, justifyContent: 'flex-end' },
   panel: {
     justifyContent: 'flex-end',
-    paddingLeft: 20,
     paddingRight: 20,
   },
   scroll: { justifyContent: 'flex-end', alignItems: 'flex-start' },
@@ -115,17 +161,13 @@ const styles = StyleSheet.create({
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.md,
     alignSelf: 'flex-start',
   },
   actionIconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.sm,
     shadowColor: '#000',
     shadowOpacity: 0.18,
     shadowOffset: { width: 0, height: 2 },
@@ -133,17 +175,13 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   actionLabel: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
     shadowColor: '#000',
     shadowOpacity: 0.18,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 6,
     elevation: 4,
   },
-  actionText: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  actionText: { fontWeight: '700' },
   fabWrap: {
     position: 'absolute',
     left: 20,
@@ -157,7 +195,6 @@ const styles = StyleSheet.create({
   fab: {
     width: 58,
     height: 58,
-    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },

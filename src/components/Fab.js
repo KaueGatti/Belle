@@ -2,9 +2,10 @@ import React, { useRef } from 'react';
 import { Animated, TouchableOpacity, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
 
 export default function Fab({ onPress, icon = 'add' }) {
+  const { colors, radius, gradientBrand } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
 
   function handlePressIn() {
@@ -21,15 +22,17 @@ export default function Fab({ onPress, icon = 'add' }) {
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        style={{ borderRadius: radius.pill }}
+        accessibilityRole="button"
+        accessibilityLabel="Adicionar"
+        style={{ borderRadius: radius.full }}
       >
         <LinearGradient
-          colors={[colors.primary, colors.accent]}
+          colors={[gradientBrand[0], gradientBrand[1]]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.gradient}
+          style={[styles.gradient, { borderRadius: radius.full }]}
         >
-          <Ionicons name={icon} size={28} color={colors.textInverse} />
+          <Ionicons name={icon} size={28} color={colors.primaryForeground} />
         </LinearGradient>
       </TouchableOpacity>
     </Animated.View>
@@ -50,7 +53,7 @@ const styles = StyleSheet.create({
   gradient: {
     width: 58,
     height: 58,
-    borderRadius: radius.pill,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },

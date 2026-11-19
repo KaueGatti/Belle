@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { colors, radius, spacing } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
 import { formatDateBR, dateToISO, isoToDate } from '../utils/format';
 
 interface DateFieldProps {
@@ -14,6 +14,7 @@ interface DateFieldProps {
 
 // value: string ISO 'YYYY-MM-DD'
 export default function DateField({ label, value, onChange, required = false }: DateFieldProps) {
+  const { colors, radius, spacing, typography } = useTheme();
   const [show, setShow] = useState(false);
 
   function handleChange(event: DateTimePickerEvent, selectedDate?: Date) {
@@ -31,14 +32,19 @@ export default function DateField({ label, value, onChange, required = false }: 
   return (
     <View style={{ marginBottom: spacing.md }}>
       {label ? (
-        <Text style={styles.label}>
+        <Text style={[styles.label, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}>
           {label}
-          {required ? <Text style={{ color: colors.danger }}> *</Text> : null}
+          {required ? <Text style={{ color: colors.destructive }}> *</Text> : null}
         </Text>
       ) : null}
-      <TouchableOpacity style={styles.field} onPress={() => setShow(true)} activeOpacity={0.75}>
-        <Text style={styles.fieldText}>{value ? formatDateBR(value) : 'Selecionar data'}</Text>
-        <Ionicons name="calendar-outline" size={18} color={colors.textSecondary} />
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={[styles.field, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: spacing.lg }]}
+        onPress={() => setShow(true)}
+        activeOpacity={0.75}
+      >
+        <Text style={[styles.fieldText, { color: colors.foreground, fontFamily: typography.body.fontFamily }]}>{value ? formatDateBR(value) : 'Selecionar data'}</Text>
+        <Ionicons name="calendar-outline" size={18} color={colors.mutedForeground} />
       </TouchableOpacity>
       {show && (
         <DateTimePicker
@@ -53,17 +59,13 @@ export default function DateField({ label, value, onChange, required = false }: 
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 },
+  label: { fontSize: 14, fontWeight: '600', marginBottom: 6 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
+    borderWidth: 1,
     paddingVertical: 13,
   },
-  fieldText: { fontSize: 15, color: colors.textPrimary },
+  fieldText: { fontSize: 16 },
 });

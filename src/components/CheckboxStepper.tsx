@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import MultiSelectField from './MultiSelectField';
 import StepperList, { type StepperListOption } from './StepperList';
-import { colors, spacing } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
 
 interface CheckboxStepperProps {
   label?: string;
@@ -27,8 +27,9 @@ export default function CheckboxStepper({
   emptyMessage = 'Nenhum item disponível',
   selectHint = 'Selecione os itens e defina a quantidade abaixo',
 }: CheckboxStepperProps) {
+  const { colors, spacing, typography } = useTheme();
   if (options.length === 0) {
-    return <Text style={styles.empty}>{emptyMessage}</Text>;
+    return <Text style={[styles.empty, { color: colors.mutedForeground }]}>{emptyMessage}</Text>;
   }
   const selecionados = options.filter((o) => Number(o.qtd) > 0);
   return (
@@ -43,7 +44,7 @@ export default function CheckboxStepper({
       />
       {selecionados.length > 0 ? (
         <View style={styles.stepWrap}>
-          <Text style={styles.stepTitle}>Quantidade</Text>
+          <Text style={[styles.stepTitle, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}>Quantidade</Text>
           <StepperList
             options={selecionados}
             onIncrement={onIncrement}
@@ -52,15 +53,15 @@ export default function CheckboxStepper({
           />
         </View>
       ) : (
-        <Text style={styles.hint}>{selectHint}</Text>
+        <Text style={[styles.hint, { color: colors.mutedForeground }]}>{selectHint}</Text>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  empty: { color: colors.textSecondary, fontSize: 13, textAlign: 'center', paddingVertical: spacing.md },
-  stepWrap: { marginTop: spacing.sm },
-  stepTitle: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 },
-  hint: { color: colors.textSecondary, fontSize: 12, textAlign: 'center', paddingVertical: spacing.sm },
+  empty: { fontSize: 13, textAlign: 'center', paddingVertical: 12 },
+  stepWrap: { marginTop: 8 },
+  stepTitle: { fontSize: 14, fontWeight: '600', marginBottom: 6 },
+  hint: { fontSize: 12, textAlign: 'center', paddingVertical: 8 },
 });

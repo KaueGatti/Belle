@@ -1,7 +1,7 @@
 import React, { useRef, type ReactNode } from 'react';
 import { Animated, TouchableOpacity, Text, StyleSheet, ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, radius, spacing } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
 
 type ButtonVariant = 'primary' | 'outline' | 'danger' | 'ghost';
 
@@ -15,13 +15,6 @@ interface ButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const VARIANTS: Record<ButtonVariant, { fg: string; border: string; bg?: string; gradient?: [string, string] }> = {
-  primary: { fg: colors.textInverse, border: 'transparent', gradient: [colors.primary, colors.primaryDark] },
-  outline: { bg: 'transparent', fg: colors.primary, border: colors.primary },
-  danger: { bg: colors.danger, fg: colors.textInverse, border: colors.danger },
-  ghost: { bg: 'transparent', fg: colors.textSecondary, border: 'transparent' },
-};
-
 export default function Button({
   title,
   onPress,
@@ -31,7 +24,14 @@ export default function Button({
   icon,
   style,
 }: ButtonProps) {
-  const v = VARIANTS[variant] || VARIANTS.primary;
+  const { colors, radius, spacing, typography, gradientBrand } = useTheme();
+  const variants: Record<ButtonVariant, { fg: string; border: string; bg?: string; gradient?: [string, string] }> = {
+    primary: { fg: colors.primaryForeground, border: 'transparent', gradient: [gradientBrand[0], gradientBrand[1]] },
+    outline: { bg: 'transparent', fg: colors.primaryText, border: colors.primary },
+    danger: { bg: colors.destructive, fg: colors.primaryForeground, border: colors.destructive },
+    ghost: { bg: 'transparent', fg: colors.mutedForeground, border: 'transparent' },
+  };
+  const v = variants[variant] || variants.primary;
   const scale = useRef(new Animated.Value(1)).current;
 
   function handlePressIn() {
@@ -46,7 +46,7 @@ export default function Button({
   ) : (
     <>
       {icon}
-      <Text style={[styles.text, { color: v.fg }, Boolean(icon) && { marginLeft: 6 }]}>{title}</Text>
+      <Text style={[styles.text, { color: v.fg, fontFamily: typography.bodyStrong.fontFamily }, Boolean(icon) && { marginLeft: 6 }]}>{title}</Text>
     </>
   );
 
@@ -65,12 +65,12 @@ export default function Button({
             colors={v.gradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={[styles.base, styles.gradientBorder]}
+            style={[styles.base, styles.gradientBorder, { borderRadius: radius.md, paddingHorizontal: spacing.lg }]}
           >
             {content}
           </LinearGradient>
         ) : (
-          <View style={[styles.base, { backgroundColor: v.bg, borderColor: v.border }]}>{content}</View>
+          <View style={[styles.base, { backgroundColor: v.bg, borderColor: v.border, borderRadius: radius.md, paddingHorizontal: spacing.lg }]}>{content}</View>
         )}
       </TouchableOpacity>
     </Animated.View>
@@ -90,9 +90,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 13,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   gradientBorder: { borderColor: 'transparent' },
   text: { fontSize: 15, fontWeight: '700' },

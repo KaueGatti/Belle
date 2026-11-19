@@ -13,6 +13,7 @@ export const STORAGE_KEYS = {
   SEEDED: '@manicure_app:seeded_v1',
   NOTIFICACOES_ENABLED: '@manicure_app:notificacoes_enabled',
   SYNC_META: '@manicure_app:sync_meta',
+  TEMA_MODO: '@manicure_app:tema_modo',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

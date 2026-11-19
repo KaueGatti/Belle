@@ -1,17 +1,13 @@
 import React, { useLayoutEffect, useMemo } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
-import Screen from '../components/Screen';
-import Card from '../components/Card';
-import Button from '../components/Button';
-import EmptyState from '../components/EmptyState';
-import StatusBadge from '../components/StatusBadge';
+import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
+import { Button, Card, EmptyState, Screen, StatusChip, useTheme } from '../design-system';
 import { useData } from '../context/DataContext';
-import { colors, spacing, radius } from '../theme/colors';
 import { formatCurrency, formatDateShortWeekday } from '../utils/format';
 
 export default function ClienteHistoricoScreen({ route, navigation }) {
   const { clienteId } = route.params || {};
   const { getCliente, agendamentos, contas, formatAgendamentoServicos } = useData();
+  const { colors, radius, spacing, typography } = useTheme();
   const cliente = getCliente(clienteId);
 
   useLayoutEffect(() => {
@@ -45,17 +41,24 @@ export default function ClienteHistoricoScreen({ route, navigation }) {
       <FlatList
         data={historico}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}
+        showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <>
-            <Card style={styles.resumo}>
-              <View style={styles.resumoItem}>
-                <Text style={styles.resumoValor}>{historico.length}</Text>
-                <Text style={styles.resumoLabel}>Agendamentos</Text>
-              </View>
-              <View style={styles.resumoItem}>
-                <Text style={styles.resumoValor}>{formatCurrency(totalRecebido)}</Text>
-                <Text style={styles.resumoLabel}>Total recebido</Text>
+            <Card style={{ marginBottom: spacing.lg }}>
+              <View style={styles.resumo}>
+                <View style={styles.resumoItem}>
+                  <Text style={[styles.resumoValor, typography.numberLg, { color: colors.primaryText }]}>
+                    {historico.length}
+                  </Text>
+                  <Text style={[styles.resumoLabel, typography.caption, { color: colors.mutedForeground }]}>Agendamentos</Text>
+                </View>
+                <View style={styles.resumoItem}>
+                  <Text style={[styles.resumoValor, typography.numberLg, { color: colors.success }]}>
+                    {formatCurrency(totalRecebido)}
+                  </Text>
+                  <Text style={[styles.resumoLabel, typography.caption, { color: colors.mutedForeground }]}>Total recebido</Text>
+                </View>
               </View>
             </Card>
             <Button
@@ -67,7 +70,7 @@ export default function ClienteHistoricoScreen({ route, navigation }) {
                   initial: false,
                 })
               }
-              style={{ marginBottom: spacing.md }}
+              style={{ marginBottom: spacing.lg }}
             />
           </>
         }
@@ -79,25 +82,43 @@ export default function ClienteHistoricoScreen({ route, navigation }) {
           />
         }
         renderItem={({ item: a }) => (
-          <TouchableOpacity
-            style={styles.item}
-            activeOpacity={0.7}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Abrir agendamento de ${formatDateShortWeekday(a.data)} às ${a.hora}`}
+            style={({ pressed }) => [
+              styles.item,
+              {
+                backgroundColor: pressed ? colors.muted : colors.card,
+                borderColor: colors.border,
+                borderRadius: radius.lg,
+                padding: spacing.lg,
+                marginBottom: spacing.sm,
+              },
+            ]}
             onPress={() =>
               navigation.navigate('AgendaTab', { screen: 'AgendamentoForm', params: { agendamentoId: a.id }, initial: false })
             }
           >
-            <View style={{ flex: 1 }}>
-              <Text style={styles.itemData}>
+            <View style={styles.itemBody}>
+              <Text style={[styles.itemData, typography.bodyStrong, { color: colors.foreground }]}>
                 {formatDateShortWeekday(a.data)} às {a.hora}
               </Text>
-              <Text style={styles.itemServico}>{formatAgendamentoServicos(a)}</Text>
-              {a.observacoes ? <Text style={styles.itemObs}>{a.observacoes}</Text> : null}
+              <Text style={[styles.itemServico, typography.caption, { color: colors.mutedForeground, marginTop: spacing.xs }]}>
+                {formatAgendamentoServicos(a)}
+              </Text>
+              {a.observacoes ? (
+                <Text style={[styles.itemObs, typography.caption, { color: colors.mutedForeground, marginTop: spacing.xs }]}>
+                  {a.observacoes}
+                </Text>
+              ) : null}
             </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.itemValor}>{formatCurrency(a.valor)}</Text>
-              <StatusBadge status={a.status} />
+            <View style={[styles.itemAside, { marginLeft: spacing.md }]}>
+              <Text style={[styles.itemValor, typography.bodyStrong, { color: colors.foreground, marginBottom: spacing.xs }]}>
+                {formatCurrency(a.valor)}
+              </Text>
+              <StatusChip status={a.status} />
             </View>
-          </TouchableOpacity>
+          </Pressable>
         )}
       />
     </Screen>
@@ -105,22 +126,13 @@ export default function ClienteHistoricoScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  resumo: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: spacing.md },
-  resumoItem: { alignItems: 'center' },
-  resumoValor: { fontSize: 17, fontWeight: '700', color: colors.primary },
-  resumoLabel: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  itemData: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
-  itemServico: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  itemObs: { fontSize: 12, color: colors.textSecondary, marginTop: 2, fontStyle: 'italic' },
-  itemValor: { fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+  resumo: { flexDirection: 'row', justifyContent: 'space-around' },
+  resumoItem: { alignItems: 'center', flex: 1 },
+  resumoValor: { fontWeight: '800' },
+  resumoLabel: { marginTop: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
+  itemBody: { flex: 1 },
+  itemAside: { alignItems: 'flex-end' },
+  itemData: { fontWeight: '700' },
+  itemObs: { fontStyle: 'italic' },
 });

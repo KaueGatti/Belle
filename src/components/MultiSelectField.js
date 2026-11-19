@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MultiSelect from './MultiSelect';
-import { colors, radius, spacing } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
 
 // Select que abre um modal com checkboxes para seleção múltipla.
 // options: [{ label, value, price? }] | selected: [] | onToggle(id)
@@ -28,6 +28,7 @@ export default function MultiSelectField({
   required = false,
   emptyMessage = 'Nenhuma opção disponível',
 }) {
+  const { colors, radius, spacing, typography } = useTheme();
   const [open, setOpen] = useState(false);
   const selecionados = options.filter((o) => selected.includes(o.value));
   const resumo = selecionados.map((o) => o.label).join(', ');
@@ -35,30 +36,35 @@ export default function MultiSelectField({
   return (
     <View style={{ marginBottom: spacing.md }}>
       {label ? (
-        <Text style={styles.label}>
+        <Text style={[styles.label, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}>
           {label}
-          {required ? <Text style={{ color: colors.danger }}> *</Text> : null}
+          {required ? <Text style={{ color: colors.destructive }}> *</Text> : null}
         </Text>
       ) : null}
-      <TouchableOpacity style={styles.field} onPress={() => setOpen(true)} activeOpacity={0.75}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={[styles.field, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: spacing.lg }]}
+        onPress={() => setOpen(true)}
+        activeOpacity={0.75}
+      >
         <Text
-          style={[styles.fieldText, selecionados.length === 0 && { color: colors.textSecondary }]}
+          style={[styles.fieldText, { color: selecionados.length === 0 ? colors.mutedForeground : colors.foreground, fontFamily: typography.body.fontFamily }]}
           numberOfLines={2}
         >
           {resumo || placeholder}
         </Text>
-        <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
+        <Ionicons name="chevron-down" size={18} color={colors.mutedForeground} />
       </TouchableOpacity>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text style={styles.sheetTitle}>{label || 'Selecione'}</Text>
+        <Pressable style={[styles.backdrop, { backgroundColor: 'rgba(15,11,26,0.55)' }]} onPress={() => setOpen(false)}>
+          <Pressable style={[styles.sheet, { backgroundColor: colors.card, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg, paddingBottom: spacing.xl }]} onPress={() => {}}>
+            <Text style={[styles.sheetTitle, { color: colors.foreground, fontFamily: typography.bodyStrong.fontFamily }]}>{label || 'Selecione'}</Text>
             <ScrollView style={{ maxHeight: 340 }}>
               <MultiSelect options={options} selected={selected} onToggle={onToggle} emptyMessage={emptyMessage} />
             </ScrollView>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setOpen(false)}>
-              <Text style={styles.cancelText}>Concluir</Text>
+              <Text style={[styles.cancelText, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}>Concluir</Text>
             </TouchableOpacity>
           </Pressable>
         </Pressable>
@@ -68,28 +74,12 @@ export default function MultiSelectField({
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 },
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 13,
-  },
-  fieldText: { fontSize: 15, color: colors.textPrimary, flex: 1, marginRight: 8 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(46,33,38,0.4)', justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.lg,
-    paddingBottom: spacing.xl,
-  },
-  sheetTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
-  cancelBtn: { alignItems: 'center', paddingTop: spacing.md },
-  cancelText: { color: colors.textSecondary, fontWeight: '600' },
+  label: { fontSize: 14, fontWeight: '600', marginBottom: 6 },
+  field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, paddingVertical: 13 },
+  fieldText: { fontSize: 16, flex: 1, marginRight: 8 },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {},
+  sheetTitle: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
+  cancelBtn: { alignItems: 'center', paddingTop: 12 },
+  cancelText: { fontWeight: '600' },
 });

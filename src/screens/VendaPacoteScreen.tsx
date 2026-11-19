@@ -2,18 +2,19 @@ import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import Screen from '../components/Screen';
+import Screen from '../design-system/components/Screen';
 import SelectField from '../components/SelectField';
 import Input from '../components/Input';
-import Button from '../components/Button';
-import Card from '../components/Card';
+import Button from '../design-system/components/Button';
+import Card from '../design-system/components/Card';
 import SegmentedControl from '../components/SegmentedControl';
-import DateField from '../components/DateField';
-import EmptyState from '../components/EmptyState';
+import DateField from '../design-system/components/DateField';
+import EmptyState from '../design-system/components/EmptyState';
 import CheckboxStepper from '../components/CheckboxStepper';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
-import { colors, spacing } from '../theme/colors';
+import { useTheme } from '../design-system/ThemeProvider';
+import { spacing, type ThemeColors } from '../design-system/tokens';
 import {
   formatCurrency,
   maskCurrency,
@@ -31,6 +32,8 @@ export default function VendaPacoteScreen({ route, navigation }: Props) {
   const { clienteId: clientePreset } = route.params || {};
   const { clientes, pacotes, servicos, getPacote, venderPacote, venderPacotePersonalizado } = useData();
   const { showToast } = useToast();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [modo, setModo] = useState<'catalogo' | 'personalizado'>('catalogo');
   const [clienteId, setClienteId] = useState(clientePreset || null);
@@ -194,7 +197,7 @@ export default function VendaPacoteScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}>
         {!clientePreset ? (
           <>
             <SelectField
@@ -209,8 +212,10 @@ export default function VendaPacoteScreen({ route, navigation }: Props) {
           </>
         ) : (
           <Card style={styles.presetCard}>
-            <Ionicons name="person-outline" size={18} color={colors.primary} />
-            <Text style={styles.presetText}>{clientes.find((c) => c.id === clienteId)?.nome || 'Cliente'}</Text>
+            <View style={styles.presetRow}>
+              <Ionicons name="person-outline" size={18} color={colors.primary} />
+              <Text style={styles.presetText}>{clientes.find((c) => c.id === clienteId)?.nome || 'Cliente'}</Text>
+            </View>
           </Card>
         )}
 
@@ -344,7 +349,7 @@ export default function VendaPacoteScreen({ route, navigation }: Props) {
                 </View>
                 <View style={styles.resumoRow}>
                   <Text style={styles.resumoLabel}>Desconto</Text>
-                  <Text style={[styles.resumoText, { color: colors.danger }]}>-{formatCurrency(descontoValor)}</Text>
+                  <Text style={[styles.resumoText, { color: colors.destructive }]}>-{formatCurrency(descontoValor)}</Text>
                 </View>
                 <View style={[styles.resumoRow, styles.resumoTotal]}>
                   <Text style={styles.resumoTotalLabel}>Total a pagar</Text>
@@ -381,48 +386,73 @@ export default function VendaPacoteScreen({ route, navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  presetCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-    backgroundColor: colors.primaryLight,
-    borderColor: colors.primaryLight,
-  },
-  presetText: { marginLeft: spacing.sm, fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  erroText: { color: colors.danger, fontSize: 12, marginTop: -8, marginBottom: spacing.sm },
-  semPacotes: { color: colors.textSecondary, fontSize: 13, marginBottom: spacing.sm },
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6, marginTop: 4 },
-  recalcularWrap: { alignItems: 'center', marginTop: -8, marginBottom: spacing.md },
-  recalcular: { color: colors.primary, fontWeight: '600', fontSize: 13 },
-  preview: { marginTop: spacing.sm },
-  previewHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
-  previewNome: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  previewMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  previewValor: { fontSize: 16, fontWeight: '700', color: colors.primary },
-  previewItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  previewItemNome: { fontSize: 14, color: colors.textPrimary },
-  previewItemQtd: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-  resumoCard: {
-    marginTop: spacing.sm,
-    backgroundColor: colors.surfaceAlt,
-    borderColor: colors.surfaceAlt,
-  },
-  resumoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 3,
-  },
-  resumoLabel: { fontSize: 13, color: colors.textSecondary },
-  resumoText: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
-  resumoTotal: { marginTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
-  resumoTotalLabel: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-  resumoTotalValue: { fontSize: 15, fontWeight: '700', color: colors.primary },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    presetCard: {
+      marginBottom: spacing.lg,
+      backgroundColor: colors.primarySoft,
+      borderColor: colors.primarySoft,
+    },
+    presetRow: { flexDirection: 'row', alignItems: 'center' },
+    presetText: {
+      marginLeft: spacing.sm,
+      fontSize: 16,
+      lineHeight: 22,
+      fontWeight: '700',
+      color: colors.foreground,
+    },
+    erroText: {
+      color: colors.destructive,
+      fontSize: 13,
+      lineHeight: 18,
+      marginTop: -spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    semPacotes: { color: colors.mutedForeground, fontSize: 14, lineHeight: 20, marginBottom: spacing.sm },
+    label: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: '700',
+      color: colors.foreground,
+      marginBottom: spacing.sm,
+      marginTop: spacing.xs,
+    },
+    recalcularWrap: { alignItems: 'center', marginTop: -spacing.sm, marginBottom: spacing.lg },
+    recalcular: { color: colors.primaryText, fontWeight: '700', fontSize: 14 },
+    preview: { marginTop: spacing.md },
+    previewHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
+    previewNome: { fontSize: 17, lineHeight: 23, fontWeight: '700', color: colors.foreground },
+    previewMeta: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground, marginTop: 2 },
+    previewValor: { fontSize: 16, fontWeight: '700', color: colors.primaryText, marginLeft: spacing.sm },
+    previewItem: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      paddingVertical: spacing.sm,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    previewItemNome: { fontSize: 14, color: colors.foreground },
+    previewItemQtd: { fontSize: 14, fontWeight: '700', color: colors.foreground },
+    resumoCard: {
+      marginTop: spacing.md,
+      backgroundColor: colors.muted,
+      borderColor: colors.border,
+    },
+    resumoRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: spacing.xs,
+    },
+    resumoLabel: { fontSize: 14, color: colors.mutedForeground },
+    resumoText: { fontSize: 14, fontWeight: '700', color: colors.foreground },
+    resumoTotal: {
+      marginTop: spacing.xs,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: spacing.md,
+    },
+    resumoTotalLabel: { fontSize: 15, fontWeight: '700', color: colors.foreground },
+    resumoTotalValue: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: colors.primaryText },
+  });
+}

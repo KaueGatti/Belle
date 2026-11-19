@@ -1,17 +1,14 @@
 import React, { useLayoutEffect, useState } from 'react';
-import { ScrollView, Text, Alert, StyleSheet } from 'react-native';
-import Screen from '../components/Screen';
-import Input from '../components/Input';
-import Button from '../components/Button';
-import SegmentedControl from '../components/SegmentedControl';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Button, Screen, useTheme } from '../design-system';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
-import { colors, spacing } from '../theme/colors';
 
 export default function CentroCustoFormScreen({ route, navigation }) {
   const { centroCustoId } = route.params || {};
   const { getCentroCusto, addCentroCusto, updateCentroCusto, deleteCentroCusto, contaCountForCentro } = useData();
   const { showToast } = useToast();
+  const { spacing } = useTheme();
   const existente = centroCustoId ? getCentroCusto(centroCustoId) : null;
 
   const [nome, setNome] = useState(existente?.nome || '');
@@ -63,8 +60,12 @@ export default function CentroCustoFormScreen({ route, navigation }) {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 60 }}>
-        <Input
+      <ScrollView
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <TextField
           label="Nome"
           required
           value={nome}
@@ -76,7 +77,7 @@ export default function CentroCustoFormScreen({ route, navigation }) {
           error={erroNome}
         />
 
-        <Text style={styles.label}>Tipo</Text>
+        <FieldLabel text="Tipo" />
         <SegmentedControl
           options={[
             { label: 'Receita', value: 'receita' },
@@ -87,7 +88,7 @@ export default function CentroCustoFormScreen({ route, navigation }) {
           onChange={setTipo}
         />
 
-        <Input
+        <TextField
           label="Descrição (opcional)"
           value={descricao}
           onChangeText={setDescricao}
@@ -98,13 +99,98 @@ export default function CentroCustoFormScreen({ route, navigation }) {
 
         <Button title="Salvar" onPress={handleSalvar} style={{ marginTop: spacing.sm }} />
         {existente ? (
-          <Button title="Excluir Centro de Custo" variant="danger" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
+          <Button title="Excluir Centro de Custo" variant="destructive" onPress={handleExcluir} style={{ marginTop: spacing.sm }} />
         ) : null}
       </ScrollView>
     </Screen>
   );
 }
 
+function FieldLabel({ text }) {
+  const { colors, spacing, typography } = useTheme();
+  return (
+    <Text style={[styles.label, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily, marginBottom: spacing.sm, marginTop: spacing.xs }]}>
+      {text}
+    </Text>
+  );
+}
+
+function TextField({ label, required, value, onChangeText, placeholder, error, multiline, style }) {
+  const { colors, radius, spacing, typography } = useTheme();
+  return (
+    <View style={[{ marginBottom: spacing.md }, style]}>
+      <Text style={[styles.label, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily, marginBottom: spacing.sm }]}>
+        {label}
+        {required ? <Text style={{ color: colors.destructive }}> *</Text> : null}
+      </Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.mutedForeground}
+        multiline={multiline}
+        style={[
+          styles.input,
+          {
+            backgroundColor: colors.card,
+            borderColor: error ? colors.destructive : colors.border,
+            borderRadius: radius.md,
+            color: colors.foreground,
+            fontFamily: typography.body.fontFamily,
+          },
+          multiline && styles.multiline,
+        ]}
+      />
+      {error ? <Text style={[styles.error, { color: colors.destructive, fontFamily: typography.micro.fontFamily }]}>{error}</Text> : null}
+    </View>
+  );
+}
+
+function SegmentedControl({ options, value, onChange }) {
+  const { colors, radius, spacing, typography } = useTheme();
+  return (
+    <View style={[styles.segmented, { backgroundColor: colors.muted, borderRadius: radius.md }]}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <TouchableOpacity
+            key={String(option.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            style={[
+              styles.segment,
+              {
+                backgroundColor: active ? colors.card : 'transparent',
+                borderColor: active ? colors.border : 'transparent',
+                borderRadius: radius.sm,
+              },
+            ]}
+            onPress={() => onChange(option.value)}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                {
+                  color: active ? colors.primaryText : colors.mutedForeground,
+                  fontFamily: typography.caption.fontFamily,
+                },
+              ]}
+            >
+              {option.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  label: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6, marginTop: 4 },
+  label: { fontSize: 14, fontWeight: '600' },
+  input: { borderWidth: 1, minHeight: 56, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16 },
+  multiline: { height: 100, textAlignVertical: 'top', paddingTop: 12 },
+  error: { fontSize: 12, marginTop: 4 },
+  segmented: { flexDirection: 'row', padding: 4 },
+  segment: { flex: 1, minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  segmentText: { fontSize: 14, fontWeight: '600' },
 });
