@@ -9,6 +9,7 @@ import TimeField from '../components/TimeField';
 import CheckboxStepper from '../components/CheckboxStepper';
 import ClienteSearchField from '../components/ClienteSearchField';
 import AppModal from '../components/AppModal';
+import ContaPagaDialog from '../components/ContaPagaDialog';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
 import {
@@ -55,6 +56,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
     addConta,
     updateConta,
     deleteConta,
+    marcarContaStatus,
     contas,
     centroReceitaPadrao,
     formatAgendamentoServicos,
@@ -149,6 +151,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
   const [conflitoModal, setConflitoModal] = useState<Agendamento | null>(null);
   const [conflitoCompromisso, setConflitoCompromisso] = useState<Compromisso | null>(null);
   const [confirmarConta, setConfirmarConta] = useState(false);
+  const [dialogPagar, setDialogPagar] = useState<{ contaId: string; valor: number } | null>(null);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -683,7 +686,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
       restaurarEstoqueProdutos(existente.produtos);
     }
 
-    const { descricao, duracaoNum, sinalNum, valor, contaCalc } = prepararDados();
+    const { descricao, duracaoNum, sinalNum, valor, pagoAtivo, contaCalc } = prepararDados();
     const cliente = clientes.find((c) => c.id === clienteId);
     const valorFinal = valor;
     const sinalFinal = sinalNum;
@@ -717,6 +720,9 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
       observacoes: observacoes.trim(),
     };
 
+    // Conta que fica pendente após concluir o atendimento (para o dialog de pagamento)
+    let contaIdAtual: string | null = null;
+
     if (existente) {
       updateAgendamento(existente.id, dadosAgendamento);
       if (contaVinculada) {
@@ -733,6 +739,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
             status: cc.status,
             dataPagamento: cc.dataPagamento,
           });
+          contaIdAtual = contaVinculada.id;
         }
       }
     } else {
@@ -741,7 +748,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
       if (criaConta) {
         const centro = centroReceitaPadrao();
         const cc = contaCalc();
-        addConta({
+        const contaNova = addConta({
           tipo: 'receber',
           descricao: `${descricao} - ${cliente?.nome || ''}`,
           valor: valorFinal,
@@ -753,9 +760,29 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
           status: cc.status,
           dataPagamento: cc.dataPagamento,
         });
+        contaIdAtual = contaNova.id;
       }
     }
+
+    // Atendimento concluído com conta pendente: pergunta se a conta foi paga
+    // antes de sair (fechar mantém a conclusão e a conta pendente).
+    if (status === 'concluido' && !sorteio && valorFinal > 0 && !pagoAtivo && contaIdAtual) {
+      setDialogPagar({ contaId: contaIdAtual, valor: valorFinal });
+      return;
+    }
     showToast(existente ? 'Agendamento atualizado' : 'Agendamento realizado');
+    navigation.goBack();
+  }
+
+  function responderPagamento(pago: boolean) {
+    const alvo = dialogPagar;
+    setDialogPagar(null);
+    if (pago && alvo?.contaId) {
+      marcarContaStatus(alvo.contaId, 'quitado');
+      showToast('Pagamento registrado');
+    } else {
+      showToast(existente ? 'Agendamento atualizado' : 'Agendamento realizado');
+    }
     navigation.goBack();
   }
 
@@ -1276,6 +1303,14 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
       <ConflitoModal />
       <ConflitoCompromissoModal />
       <ConfirmarContaModal />
+      <ContaPagaDialog
+        visible={dialogPagar !== null}
+        valor={dialogPagar?.valor || 0}
+        title="A conta foi paga?"
+        subtitle="O atendimento foi concluído. Confirme o pagamento para quitar a conta ou deixe como pendente no Financeiro."
+        onDismiss={() => responderPagamento(false)}
+        onResponder={responderPagamento}
+      />
     </Screen>
   );
 }

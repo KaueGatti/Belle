@@ -12,6 +12,8 @@ import {
   useTheme,
 } from '../design-system';
 import { useData } from '../context/DataContext';
+import { useToast } from '../components/Toast';
+import ContaPagaDialog from '../components/ContaPagaDialog';
 import { formatCurrency, formatDateShortWeekday, todayISO } from '../utils/format';
 
 function addDays(iso, days) {
@@ -27,9 +29,50 @@ const FILTROS = [
 ];
 
 export default function AgendaScreen({ navigation }) {
-  const { agendamentos, compromissos, getCliente, formatAgendamentoServicos } = useData();
+  const {
+    agendamentos,
+    compromissos,
+    contas,
+    getCliente,
+    formatAgendamentoServicos,
+    updateAgendamento,
+    marcarContaStatus,
+  } = useData();
+  const { showToast } = useToast();
   const { colors, radius, spacing, typography } = useTheme();
   const [filtro, setFiltro] = useState('proximos');
+  const [concluirAlvo, setConcluirAlvo] = useState(null);
+
+  // Conclui pela Agenda; quando há conta pendente com valor, pergunta se foi paga
+  function abrirConcluir(agendamento) {
+    if (agendamento.status !== 'agendado') return;
+    const conta = contas.find(
+      (c) =>
+        c.agendamentoId === agendamento.id &&
+        c.tipo === 'receber' &&
+        c.status === 'pendente' &&
+        Number(c.valor) > 0
+    );
+    if (!conta) {
+      updateAgendamento(agendamento.id, { status: 'concluido' });
+      showToast('Atendimento concluído');
+      return;
+    }
+    setConcluirAlvo({ agendamentoId: agendamento.id, contaId: conta.id, valor: Number(conta.valor) });
+  }
+
+  function responderConcluir(pago) {
+    const alvo = concluirAlvo;
+    setConcluirAlvo(null);
+    if (!alvo) return;
+    updateAgendamento(alvo.agendamentoId, { status: 'concluido' });
+    if (pago) {
+      marcarContaStatus(alvo.contaId, 'quitado');
+      showToast('Atendimento concluído · Pagamento registrado');
+    } else {
+      showToast('Atendimento concluído');
+    }
+  }
 
   const secoes = useMemo(() => {
     const hoje = todayISO();
@@ -174,6 +217,7 @@ export default function AgendaScreen({ navigation }) {
               agendamento={item.item}
               getCliente={getCliente}
               formatAgendamentoServicos={formatAgendamentoServicos}
+              onConcluir={() => abrirConcluir(item.item)}
               onPress={() =>
                 navigation.navigate('AgendamentoForm', { agendamentoId: item.item.id })
               }
@@ -185,6 +229,17 @@ export default function AgendaScreen({ navigation }) {
       <AgendaActionsBar
         onAgendamento={() => navigation.navigate('AgendamentoForm', { agendamentoId: null })}
         onCompromisso={() => navigation.navigate('CompromissoForm', { compromissoId: null })}
+      />
+
+      <ContaPagaDialog
+        visible={concluirAlvo !== null}
+        valor={concluirAlvo ? concluirAlvo.valor : 0}
+        title="Concluir atendimento?"
+        subtitle="O horário será marcado como concluído."
+        labelPago="Concluir · Pago"
+        labelPendente="Concluir · Ainda não pago"
+        onDismiss={() => setConcluirAlvo(null)}
+        onResponder={responderConcluir}
       />
     </Screen>
   );
@@ -241,7 +296,7 @@ function AgendaActionsBar({ onAgendamento, onCompromisso }) {
   );
 }
 
-function AgendamentoItem({ agendamento, getCliente, formatAgendamentoServicos, onPress }) {
+function AgendamentoItem({ agendamento, getCliente, formatAgendamentoServicos, onConcluir, onPress }) {
   const { colors, radius, spacing, typography } = useTheme();
   const cliente = getCliente(agendamento.clienteId);
 
@@ -320,7 +375,21 @@ function AgendamentoItem({ agendamento, getCliente, formatAgendamentoServicos, o
         </Text>
         <View style={[styles.itemFooter, { marginTop: spacing.md }]}>
           <StatusChip status={agendamento.status} />
-          <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
+          <View style={[styles.itemFooterActions, { gap: spacing.md }]}>
+            {agendamento.status === 'agendado' ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Concluir atendimento"
+                onPress={onConcluir}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={[styles.concluirBtn, { backgroundColor: colors.successSoft, borderRadius: radius.full }]}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="checkmark" size={18} color={colors.success} />
+              </TouchableOpacity>
+            ) : null}
+            <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
+          </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -433,6 +502,8 @@ const styles = StyleSheet.create({
   value: {},
   service: {},
   itemFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  itemFooterActions: { flexDirection: 'row', alignItems: 'center' },
+  concluirBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   compromissoRow: {
     flexDirection: 'row',
     alignItems: 'center',
