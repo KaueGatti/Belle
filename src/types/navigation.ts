@@ -20,7 +20,7 @@ export type StackParamList = {
   // Clientes
   Clientes: undefined;
   ClienteConsulta: { clienteId: string };
-  ClienteForm: { clienteId?: string | null };
+  ClienteForm: { clienteId?: string | null; nomePreset?: string | null };
   ClienteHistorico: { clienteId: string };
   ClientePacotes: { clienteId: string };
   VendaPacote: { clienteId?: string | null } | undefined;

@@ -45,13 +45,13 @@ function FormField({ label, value, onChangeText, placeholder, error, multiline, 
 }
 
 export default function ClienteFormScreen({ route, navigation }) {
-  const { clienteId } = route.params || {};
+  const { clienteId, nomePreset } = route.params || {};
   const { getCliente, addCliente, updateCliente, deleteCliente, agendamentos, contas } = useData();
   const { colors, spacing, typography } = useTheme();
   const { showToast } = useToast();
   const existente = clienteId ? getCliente(clienteId) : null;
 
-  const [nome, setNome] = useState(existente?.nome || '');
+  const [nome, setNome] = useState(existente?.nome || nomePreset || '');
   const [telefone, setTelefone] = useState(existente?.telefone ? maskPhone(existente.telefone) : '');
   const [email, setEmail] = useState(existente?.email || '');
   const [observacoes, setObservacoes] = useState(existente?.observacoes || '');

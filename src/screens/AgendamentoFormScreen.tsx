@@ -8,6 +8,7 @@ import SelectField from '../components/SelectField';
 import SegmentedControl from '../components/SegmentedControl';
 import TimeField from '../components/TimeField';
 import CheckboxStepper from '../components/CheckboxStepper';
+import ClienteSearchField from '../components/ClienteSearchField';
 import AppModal from '../components/AppModal';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
@@ -144,10 +145,21 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
     [existente, contas]
   );
 
-  const opcoesClientes = clientes
-    .slice()
-    .sort((a, b) => a.nome.localeCompare(b.nome))
-    .map((c) => ({ label: c.nome, value: c.id }));
+  const clienteSelecionado = useMemo(() => clientes.find((c) => c.id === clienteId) || null, [clientes, clienteId]);
+
+  // Após cadastrar uma cliente pela busca do agendamento, seleciona ela
+  // automaticamente quando o formulário volta a ficar em foco.
+  const flagCadastroCliente = useRef(0);
+  useEffect(() => {
+    if (!flagCadastroCliente.current) return;
+    const nova = clientes
+      .filter((c) => Number(c.createdAt || 0) >= flagCadastroCliente.current)
+      .sort((a, b) => Number(b.createdAt) - Number(a.createdAt))[0];
+    if (nova) {
+      flagCadastroCliente.current = 0;
+      handleClienteChange(nova.id);
+    }
+  }, [clientes]);
 
   const pacotesDisponiveis = clienteId ? pacotesAtivosDoCliente(clienteId) : [];
 
@@ -851,16 +863,21 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
     <Screen>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}>
         <Card style={styles.formSection}>
-          <SelectField
-            label="Cliente"
+          <ClienteSearchField
+            clientes={clientes}
+            selected={clienteSelecionado}
             required
-            value={clienteId}
-            options={opcoesClientes}
-            onSelect={handleClienteChange}
-            placeholder="Selecionar cliente"
-            emptyMessage="Nenhuma cliente cadastrada"
+            error={erros.cliente}
+            onSelect={(cliente) => handleClienteChange(cliente.id)}
+            onCadastrar={(nomeBusca) => {
+              flagCadastroCliente.current = Date.now();
+              tabNavigation?.navigate('ClientesTab', {
+                screen: 'ClienteForm',
+                params: { clienteId: null, nomePreset: nomeBusca || null },
+                initial: false,
+              });
+            }}
           />
-          {erros.cliente ? <Text style={styles.erroText}>{erros.cliente}</Text> : null}
 
           <View style={styles.row}>
             <View style={{ flex: 1, marginRight: spacing.sm }}>

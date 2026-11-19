@@ -77,6 +77,21 @@ export function maskPhone(text: string): string {
 }
 
 // Data no formato ISO 'YYYY-MM-DD' -> 'DD/MM/AAAA'
+// Texto em minúsculas e sem acentos, para buscas insensíveis a acento/caixa
+export function normalizeText(text: string): string {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[àáâãäå]/g, 'a')
+    .replace(/[èéêë]/g, 'e')
+    .replace(/[ìíîï]/g, 'i')
+    .replace(/[òóôõö]/g, 'o')
+    .replace(/[ùúûü]/g, 'u')
+    .replace(/[ç]/g, 'c')
+    .replace(/[ñ]/g, 'n')
+    .replace(/[ÿ]/g, 'y')
+    .trim();
+}
+
 export function formatDateBR(isoDate?: string): string {
   if (!isoDate) return '';
   const [y, m, d] = isoDate.split('-');
