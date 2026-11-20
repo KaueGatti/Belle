@@ -115,7 +115,7 @@ export default function DashboardScreen({ navigation }) {
     const numero = numeroWhatsApp(cliente?.telefone);
     if (!cliente || !numero) return;
 
-    const mensagem = `Olá, ${cliente.nome}! Aqui é do Belle. Sobre seu agendamento de ${formatDateBR(
+    const mensagem = `Olá, ${cliente.nome}! Sobre seu agendamento de ${formatDateBR(
       agendamento.data
     )} às ${agendamento.hora}: `;
     const url = `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`;
