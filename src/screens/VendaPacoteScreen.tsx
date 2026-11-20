@@ -1,9 +1,10 @@
-import React, { useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Screen from '../design-system/components/Screen';
 import SelectField from '../components/SelectField';
+import ClienteSearchField from '../components/ClienteSearchField';
 import Input from '../components/Input';
 import Button from '../design-system/components/Button';
 import Card from '../design-system/components/Card';
@@ -58,15 +59,26 @@ export default function VendaPacoteScreen({ route, navigation }: Props) {
     navigation.setOptions({ title: 'Vender Pacote' });
   }, [navigation]);
 
-  const opcoesClientes = clientes
-    .slice()
-    .sort((a, b) => a.nome.localeCompare(b.nome))
-    .map((c) => ({ label: c.nome, value: c.id }));
-
   const opcoesPacotes = pacotes
     .slice()
     .sort((a, b) => a.nome.localeCompare(b.nome))
     .map((p) => ({ label: p.nome, value: p.id }));
+
+  const clienteSelecionado = useMemo(() => clientes.find((c) => c.id === clienteId) || null, [clientes, clienteId]);
+
+  // Após cadastrar uma cliente pela busca, seleciona ela automaticamente ao voltar
+  const flagCadastroCliente = useRef(0);
+  useEffect(() => {
+    if (!flagCadastroCliente.current) return;
+    const nova = clientes
+      .filter((c) => Number(c.createdAt || 0) >= flagCadastroCliente.current)
+      .sort((a, b) => Number(b.createdAt) - Number(a.createdAt))[0];
+    if (nova) {
+      flagCadastroCliente.current = 0;
+      setClienteId(nova.id);
+      setErroCliente('');
+    }
+  }, [clientes]);
 
   const pacote = pacoteId ? getPacote(pacoteId) : null;
 
@@ -186,11 +198,27 @@ export default function VendaPacoteScreen({ route, navigation }: Props) {
   if (clientes.length === 0) {
     return (
       <Screen>
-        <EmptyState
-          icon="person-add-outline"
-          title="Cadastre uma cliente primeiro"
-          subtitle="Você precisa ter ao menos uma cliente cadastrada para vender"
-        />
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'center',
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.giant,
+            paddingBottom: spacing.giant,
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <EmptyState
+            icon="person-add-outline"
+            title="Cadastre uma cliente primeiro"
+            subtitle="Você precisa ter ao menos uma cliente cadastrada para vender"
+            actionLabel="Cadastrar Cliente"
+            onAction={() => {
+              flagCadastroCliente.current = Date.now();
+              navigation.navigate('ClienteForm', { clienteId: null, nomePreset: null });
+            }}
+          />
+        </ScrollView>
       </Screen>
     );
   }
@@ -199,17 +227,20 @@ export default function VendaPacoteScreen({ route, navigation }: Props) {
     <Screen>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.giant }}>
         {!clientePreset ? (
-          <>
-            <SelectField
-              label="Cliente"
-              required
-              value={clienteId}
-              options={opcoesClientes}
-              onSelect={setClienteId}
-              placeholder="Selecionar cliente"
-            />
-            {erroCliente ? <Text style={styles.erroText}>{erroCliente}</Text> : null}
-          </>
+          <ClienteSearchField
+            clientes={clientes}
+            selected={clienteSelecionado}
+            required
+            error={erroCliente}
+            onSelect={(cliente) => {
+              setClienteId(cliente.id);
+              setErroCliente('');
+            }}
+            onCadastrar={(nomeBusca) => {
+              flagCadastroCliente.current = Date.now();
+              navigation.navigate('ClienteForm', { clienteId: null, nomePreset: nomeBusca || null });
+            }}
+          />
         ) : (
           <Card style={styles.presetCard}>
             <View style={styles.presetRow}>

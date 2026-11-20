@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, EmptyState, Screen, StatusChip, useTheme } from '../design-system';
 import { useData } from '../context/DataContext';
-import { formatCurrency, formatDateShortWeekday } from '../utils/format';
+import { formatCurrency, formatDateBR, formatDateShortWeekday } from '../utils/format';
 
 export default function ClienteConsultaScreen({ route, navigation }) {
   const { clienteId } = route.params || {};
@@ -144,7 +144,8 @@ export default function ClienteConsultaScreen({ route, navigation }) {
                     {pacote?.nome || 'Pacote'}
                   </Text>
                   <Text style={[styles.pacoteMeta, typography.caption, { color: colors.mutedForeground }]}>
-                    {restante} serviço{restante === 1 ? '' : 's'} restante{restante === 1 ? '' : 's'}
+                    {restante} serviço{restante === 1 ? '' : 's'} restante{restante === 1 ? '' : 's'} · comprado em{' '}
+                    {formatDateBR(v.vendidoEm)}
                   </Text>
                 </View>
                 <View style={[styles.pacoteBadge, { backgroundColor: colors.card, borderRadius: radius.full }]}>

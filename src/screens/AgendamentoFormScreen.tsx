@@ -562,7 +562,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
         })
         .filter(Boolean);
       if (itens.length === 0) return null;
-      return `${nomePacoteVenda(venda)}: ${itens.join(', ')}`;
+      return `${nomePacoteVenda(venda)} (${formatDateBR(venda.vendidoEm)}): ${itens.join(', ')}`;
     }).filter(Boolean);
     return partes.length > 0 ? `Será usado do pacote — ${partes.join(' · ')}` : '';
   }, [usarPacote, usosSelecionados, pacotesDisponiveis, servicos]);
@@ -1008,7 +1008,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
             {pacotesDisponiveis.map((venda) => (
               <View key={venda.id} style={{ marginTop: spacing.md }}>
                 <CheckboxStepper
-                  label={`${nomePacoteVenda(venda)} · restam ${totalQtdVenda(venda)}`}
+                  label={`${nomePacoteVenda(venda)} · comprado em ${formatDateBR(venda.vendidoEm)} · restam ${totalQtdVenda(venda)}`}
                   placeholder="Usar itens deste pacote"
                   options={opcoesPacoteServicos(venda)}
                   emptyMessage="Sem saldo neste pacote"
