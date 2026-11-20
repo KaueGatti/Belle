@@ -7,6 +7,7 @@ import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { useSync } from '../context/SyncContext';
 import { Button, Card, Screen, useTheme } from '../design-system';
+import SegmentedControl from '../components/SegmentedControl';
 import { exportarBackup, salvarBackupNoDispositivo, aplicarBackup, lerArquivoBackup } from '../utils/backup';
 import {
   ensurePermissions,
@@ -204,6 +205,35 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Card style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.iconWrap}>
+              <Ionicons name="color-palette-outline" size={20} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>Aparência</Text>
+              <Text style={styles.subtitle}>
+                {theme.mode === 'auto'
+                  ? 'Segue o tema do sistema automaticamente'
+                  : theme.mode === 'dark'
+                    ? 'Tema escuro fixado'
+                    : 'Tema claro fixado'}
+              </Text>
+            </View>
+          </View>
+          <View style={{ marginTop: spacing.md }}>
+            <SegmentedControl
+              options={[
+                { label: 'Automático', value: 'auto' },
+                { label: 'Claro', value: 'light' },
+                { label: 'Escuro', value: 'dark' },
+              ]}
+              value={theme.mode}
+              onChange={(v) => theme.setMode(v)}
+            />
+          </View>
+        </Card>
+
         <Card style={styles.card}>
           <View style={styles.row}>
             <View style={styles.iconWrap}>
