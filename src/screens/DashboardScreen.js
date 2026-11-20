@@ -110,6 +110,14 @@ export default function DashboardScreen({ navigation }) {
     navigation.navigate('AgendaTab');
   }
 
+  function abrirAgendamento(agendamento) {
+    navigation.navigate('AgendaTab', {
+      screen: 'AgendamentoForm',
+      params: { agendamentoId: agendamento.id },
+      initial: false,
+    });
+  }
+
   async function enviarWhatsApp(agendamento) {
     const cliente = getCliente(agendamento.clienteId);
     const numero = numeroWhatsApp(cliente?.telefone);
@@ -173,54 +181,65 @@ export default function DashboardScreen({ navigation }) {
         </View>
 
         {proximo ? (
-          <Card style={[styles.sectionCard, { marginTop: spacing.lg }]}>
-            <View style={styles.cardHeaderRow}>
-              <Text style={[styles.cardEyebrow, { color: colors.primaryText, fontFamily: typography.caption.fontFamily }]}>
-                Próximo atendimento
-              </Text>
-              <StatusChip status={proximo.status} />
-            </View>
-
-            <View style={[styles.timePill, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>
-              <Ionicons name="time-outline" size={15} color={colors.primaryText} />
-              <Text style={[styles.timePillText, { color: colors.primaryText, fontFamily: typography.caption.fontFamily }]}>
-                {momentoDoAgendamento(proximo)}
-              </Text>
-            </View>
-
-            <View style={styles.clientValueRow}>
-              <View style={styles.clientInfo}>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.clientName, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily }]}
-                >
-                  {proximoCliente?.nome || 'Cliente'}
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Abrir agendamento de ${proximoCliente?.nome || 'cliente'}`}
+            activeOpacity={0.85}
+            onPress={() => abrirAgendamento(proximo)}
+            style={{ marginTop: spacing.lg }}
+          >
+            <Card style={styles.sectionCard}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={[styles.cardEyebrow, { color: colors.primaryText, fontFamily: typography.caption.fontFamily }]}>
+                  Próximo atendimento
                 </Text>
-                <Text
-                  numberOfLines={2}
-                  style={[styles.serviceText, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}
-                >
-                  {descricaoServico(proximo, formatAgendamentoServicos)}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                  <StatusChip status={proximo.status} />
+                  <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
+                </View>
+              </View>
+
+              <View style={[styles.timePill, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>
+                <Ionicons name="time-outline" size={15} color={colors.primaryText} />
+                <Text style={[styles.timePillText, { color: colors.primaryText, fontFamily: typography.caption.fontFamily }]}>
+                  {momentoDoAgendamento(proximo)}
                 </Text>
               </View>
-              <Text style={[styles.valueText, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily }]}>
-                {formatCurrency(proximo.valor)}
-              </Text>
-            </View>
 
-            {numeroWhatsApp(proximoCliente?.telefone) ? (
-              <Button
-                title="Enviar mensagem pelo WhatsApp"
-                variant="outline"
-                size="md"
-                fullWidth={false}
-                onPress={() => enviarWhatsApp(proximo)}
-                icon={<Ionicons name="logo-whatsapp" size={19} color={colors.primaryText} />}
-                accessibilityLabel={`Enviar mensagem para ${proximoCliente.nome} pelo WhatsApp`}
-                style={[styles.whatsappButton, { marginTop: spacing.lg }]}
-              />
-            ) : null}
-          </Card>
+              <View style={styles.clientValueRow}>
+                <View style={styles.clientInfo}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.clientName, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily }]}
+                  >
+                    {proximoCliente?.nome || 'Cliente'}
+                  </Text>
+                  <Text
+                    numberOfLines={2}
+                    style={[styles.serviceText, { color: colors.mutedForeground, fontFamily: typography.caption.fontFamily }]}
+                  >
+                    {descricaoServico(proximo, formatAgendamentoServicos)}
+                  </Text>
+                </View>
+                <Text style={[styles.valueText, { color: colors.foreground, fontFamily: typography.subtitle.fontFamily }]}>
+                  {formatCurrency(proximo.valor)}
+                </Text>
+              </View>
+
+              {numeroWhatsApp(proximoCliente?.telefone) ? (
+                <Button
+                  title="Enviar mensagem pelo WhatsApp"
+                  variant="outline"
+                  size="md"
+                  fullWidth={false}
+                  onPress={() => enviarWhatsApp(proximo)}
+                  icon={<Ionicons name="logo-whatsapp" size={19} color={colors.primaryText} />}
+                  accessibilityLabel={`Enviar mensagem para ${proximoCliente.nome} pelo WhatsApp`}
+                  style={[styles.whatsappButton, { marginTop: spacing.lg }]}
+                />
+              ) : null}
+            </Card>
+          </TouchableOpacity>
         ) : null}
 
         <Card style={[styles.sectionCard, { marginTop: spacing.lg }]}>
@@ -313,7 +332,7 @@ export default function DashboardScreen({ navigation }) {
                   accessibilityRole="button"
                   accessibilityLabel={`Ver agendamento de ${cliente?.nome || 'cliente'}`}
                   activeOpacity={0.75}
-                  onPress={abrirAgenda}
+                  onPress={() => abrirAgendamento(agendamento)}
                   style={[
                     styles.timelineItem,
                     {
