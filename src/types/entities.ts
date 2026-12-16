@@ -1,7 +1,8 @@
-export type AgendamentoStatus = 'agendado' | 'concluido' | 'cancelado';
+export type AgendamentoStatus = 'agendado' | 'concluido' | 'cancelado' | 'faltou';
 export type ContaTipo = 'pagar' | 'receber';
 export type ContaStatus = 'pendente' | 'quitado';
 export type CentroCustoTipo = 'receita' | 'despesa' | 'ambos';
+export type FormaPagamento = 'dinheiro' | 'pix' | 'cartao' | 'transferencia' | 'outro';
 
 export interface ProdutoItem {
   produtoId: string;
@@ -45,6 +46,7 @@ export interface Agendamento {
   sinal?: number;
   status: AgendamentoStatus;
   sorteio?: boolean;
+  formaPagamento?: FormaPagamento | null; // confirmada ao concluir (ou no fechamento do dia)
   duracao?: number; // em minutos
   observacoes?: string;
   pacoteVendaId?: string | null; // legado: um único pacote (mantido = 1º de usosPacote ao salvar)
@@ -134,6 +136,21 @@ export interface Compromisso {
   updatedAt?: number;
 }
 
+// Filtro salvo (Agenda/Financeiro). `criterios` é o estado dos filtros da tela,
+// serializado para caber no espelho da nuvem sem depender do formato de cada tela.
+export type FiltroEscopo = 'agenda' | 'financeiro';
+export type CriteriosFiltro = Record<string, string | string[] | null | undefined>;
+
+export interface FiltroSalvo {
+  id: string;
+  escopo: FiltroEscopo;
+  nome: string;
+  criterios: CriteriosFiltro;
+  padrao: boolean;
+  createdAt: number;
+  updatedAt?: number;
+}
+
 export interface DadosApp {
   clientes: Cliente[];
   agendamentos: Agendamento[];
@@ -144,6 +161,7 @@ export interface DadosApp {
   pacotesVendidos: PacoteVendido[];
   produtos: Produto[];
   compromissos: Compromisso[];
+  filtrosSalvos: FiltroSalvo[];
 }
 
 export interface BackupSnapshot {

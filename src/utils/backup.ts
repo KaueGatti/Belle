@@ -12,6 +12,7 @@ import type {
   Compromisso,
   Conta,
   DadosApp,
+  FiltroSalvo,
   Pacote,
   PacoteVendido,
   Produto,
@@ -30,6 +31,7 @@ const DATA_KEYS: StorageKey[] = [
   STORAGE_KEYS.PACOTES_VENDIDOS,
   STORAGE_KEYS.PRODUTOS,
   STORAGE_KEYS.COMPROMISSOS,
+  STORAGE_KEYS.FILTROS_SALVOS,
 ];
 
 const SNAPSHOT_KEYS: (keyof DadosApp)[] = [
@@ -42,16 +44,30 @@ const SNAPSHOT_KEYS: (keyof DadosApp)[] = [
   'pacotesVendidos',
   'produtos',
   'compromissos',
+  'filtrosSalvos',
 ];
 
 // Chaves obrigatórias na validação. 'compromissos' é opcional para aceitar
 // backups antigos gerados antes da entidade existir.
-const SNAPSHOT_REQUIRED_KEYS: (keyof DadosApp)[] = SNAPSHOT_KEYS.filter((k) => k !== 'compromissos');
+const SNAPSHOT_OPCIONAIS: (keyof DadosApp)[] = ['compromissos', 'filtrosSalvos'];
+const SNAPSHOT_REQUIRED_KEYS: (keyof DadosApp)[] = SNAPSHOT_KEYS.filter(
+  (k) => !SNAPSHOT_OPCIONAIS.includes(k)
+);
 
 // Monta o snapshot completo com todos os dados locais
 export async function collectSnapshot(): Promise<BackupSnapshot> {
-  const [clientes, agendamentos, contas, centrosCusto, servicos, pacotes, pacotesVendidos, produtos, compromissos] =
-    await Promise.all([
+  const [
+    clientes,
+    agendamentos,
+    contas,
+    centrosCusto,
+    servicos,
+    pacotes,
+    pacotesVendidos,
+    produtos,
+    compromissos,
+    filtrosSalvos,
+  ] = await Promise.all([
       loadItem<Cliente[]>(STORAGE_KEYS.CLIENTES, []),
       loadItem<Agendamento[]>(STORAGE_KEYS.AGENDAMENTOS, []),
       loadItem<Conta[]>(STORAGE_KEYS.CONTAS, []),
@@ -61,11 +77,23 @@ export async function collectSnapshot(): Promise<BackupSnapshot> {
       loadItem<PacoteVendido[]>(STORAGE_KEYS.PACOTES_VENDIDOS, []),
       loadItem<Produto[]>(STORAGE_KEYS.PRODUTOS, []),
       loadItem<Compromisso[]>(STORAGE_KEYS.COMPROMISSOS, []),
+      loadItem<FiltroSalvo[]>(STORAGE_KEYS.FILTROS_SALVOS, []),
     ]);
   return {
     versao: BACKUP_VERSION,
     exportadoEm: new Date().toISOString(),
-    dados: { clientes, agendamentos, contas, centrosCusto, servicos, pacotes, pacotesVendidos, produtos, compromissos },
+    dados: {
+      clientes,
+      agendamentos,
+      contas,
+      centrosCusto,
+      servicos,
+      pacotes,
+      pacotesVendidos,
+      produtos,
+      compromissos,
+      filtrosSalvos,
+    },
   };
 }
 

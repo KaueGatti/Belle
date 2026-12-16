@@ -12,6 +12,7 @@ const MAP: Record<string, { tone: Tone; label: string; icon: keyof typeof Ionico
   agendado: { tone: 'info', label: 'Agendado', icon: 'calendar-outline' },
   concluido: { tone: 'success', label: 'Concluído', icon: 'checkmark-circle-outline' },
   cancelado: { tone: 'destructive', label: 'Cancelado', icon: 'close-circle-outline' },
+  faltou: { tone: 'destructive', label: 'Faltou', icon: 'person-remove-outline' },
 };
 
 interface StatusChipProps {

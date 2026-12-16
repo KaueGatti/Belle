@@ -502,7 +502,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
       agendamentos.find((a) => {
         if (a.id === existente?.id) return false;
         if (a.data !== dataX) return false;
-        if (a.status === 'cancelado') return false;
+        if (a.status === 'cancelado' || a.status === 'faltou') return false;
         const ai = horaParaMin(a.hora);
         const af = ai + (Number(a.duracao || 0) || 0);
         return inicio < af && fim > ai;
@@ -593,7 +593,9 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
     const valor = valorManual != null ? valorManual : valorAuto();
     const pagoAtivo = Boolean(pago) || sinalNum >= valor;
     const contaCalc = () => {
-      if (status === 'cancelado') return { status: 'pendente' as const, valorPago: 0, dataPagamento: null, vencimento: data };
+      if (status === 'cancelado' || status === 'faltou') {
+        return { status: 'pendente' as const, valorPago: 0, dataPagamento: null, vencimento: data };
+      }
       if (pagoAtivo) {
         return { status: 'quitado' as const, valorPago: valor, dataPagamento: dataPagamento || todayISO(), vencimento: data };
       }
@@ -1274,6 +1276,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
             { label: 'Agendado', value: 'agendado' },
             { label: 'Concluído', value: 'concluido' },
             { label: 'Cancelado', value: 'cancelado' },
+            { label: 'Faltou', value: 'faltou' },
           ]}
           value={status}
           onChange={setStatus}

@@ -34,6 +34,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     pacotesVendidos,
     produtos,
     compromissos,
+    filtrosSalvos,
     restoreSnapshot,
   } = useData();
   const { user } = useAuth();
@@ -59,6 +60,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     pacotesVendidos,
     produtos,
     compromissos,
+    filtrosSalvos,
   };
 
   async function syncNow(): Promise<boolean> {

@@ -20,6 +20,7 @@ import {
   ProdutoItem,
   Compromisso,
   DadosApp,
+  FiltroSalvo,
   UsoPacote,
 } from '../types/entities';
 
@@ -31,6 +32,7 @@ type ServicoInput = Partial<Omit<Servico, 'id' | 'createdAt' | 'updatedAt'>>;
 type PacoteInput = Partial<Omit<Pacote, 'id' | 'createdAt' | 'updatedAt'>>;
 type ProdutoInput = Partial<Omit<Produto, 'id' | 'createdAt' | 'updatedAt'>>;
 export type CompromissoInput = Partial<Omit<Compromisso, 'id' | 'createdAt' | 'updatedAt'>>;
+export type FiltroSalvoInput = Partial<Omit<FiltroSalvo, 'id' | 'createdAt' | 'updatedAt'>>;
 
 const DataContext = createContext<DataContextValue | null>(null);
 
@@ -53,13 +55,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [pacotesVendidos, setPacotesVendidos] = useState<PacoteVendido[]>([]);
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [compromissos, setCompromissos] = useState<Compromisso[]>([]);
+  const [filtrosSalvos, setFiltrosSalvos] = useState<FiltroSalvo[]>([]);
 
   const hasLoaded = useRef(false);
 
   // Carrega dados persistidos na inicialização
   useEffect(() => {
     (async () => {
-      const [c, a, f, cc, seeded, sv, pc, pv, pr, cp] = await Promise.all([
+      const [c, a, f, cc, seeded, sv, pc, pv, pr, cp, fs] = await Promise.all([
         loadItem<Cliente[]>(STORAGE_KEYS.CLIENTES, []),
         loadItem<Agendamento[]>(STORAGE_KEYS.AGENDAMENTOS, []),
         loadItem<Conta[]>(STORAGE_KEYS.CONTAS, []),
@@ -70,6 +73,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         loadItem<PacoteVendido[]>(STORAGE_KEYS.PACOTES_VENDIDOS, []),
         loadItem<Produto[]>(STORAGE_KEYS.PRODUTOS, []),
         loadItem<Compromisso[]>(STORAGE_KEYS.COMPROMISSOS, []),
+        loadItem<FiltroSalvo[]>(STORAGE_KEYS.FILTROS_SALVOS, []),
       ]);
 
       setClientes(c);
@@ -80,6 +84,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setPacotesVendidos(pv);
       setProdutos(pr);
       setCompromissos(cp);
+      setFiltrosSalvos(Array.isArray(fs) ? fs : []);
 
       if (!seeded && cc.length === 0) {
         setCentrosCusto(CENTROS_PADRAO);
@@ -130,6 +135,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (hasLoaded.current) saveItem(STORAGE_KEYS.COMPROMISSOS, compromissos);
   }, [compromissos]);
+
+  useEffect(() => {
+    if (hasLoaded.current) saveItem(STORAGE_KEYS.FILTROS_SALVOS, filtrosSalvos);
+  }, [filtrosSalvos]);
 
   // ---------- Clientes ----------
   function addCliente(data: ClienteInput): Cliente {
@@ -620,6 +629,41 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return compromissos.find((c) => c.id === id) || null;
   }
 
+  // ---------- Filtros salvos ----------
+  function addFiltroSalvo(data: FiltroSalvoInput): FiltroSalvo {
+    const novo = {
+      id: generateId('fl'),
+      escopo: 'agenda',
+      nome: 'Filtro',
+      criterios: {},
+      padrao: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      ...data,
+    } as FiltroSalvo;
+    setFiltrosSalvos((prev) => [novo, ...prev]);
+    return novo;
+  }
+  function updateFiltroSalvo(id: string, data: FiltroSalvoInput) {
+    setFiltrosSalvos((prev) =>
+      prev.map((f) => (f.id === id ? { ...f, ...data, updatedAt: Date.now() } : f))
+    );
+  }
+  function deleteFiltroSalvo(id: string) {
+    setFiltrosSalvos((prev) => prev.filter((f) => f.id !== id));
+  }
+  function definirFiltroPadrao(id: string) {
+    const alvo = filtrosSalvos.find((f) => f.id === id);
+    if (!alvo) return;
+    setFiltrosSalvos((prev) =>
+      prev.map((f) => {
+        if (f.escopo !== alvo.escopo) return f;
+        const padrao = f.id === id;
+        return f.padrao === padrao ? f : { ...f, padrao, updatedAt: Date.now() };
+      })
+    );
+  }
+
   // Substitui todos os dados de uma vez (usado no import de backup e no sync)
   function restoreSnapshot(dados: Partial<DadosApp> | null | undefined) {
     const fallback: [] = [];
@@ -632,6 +676,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setPacotesVendidos(Array.isArray(dados?.pacotesVendidos) ? dados.pacotesVendidos : fallback);
     setProdutos(Array.isArray(dados?.produtos) ? dados.produtos : fallback);
     setCompromissos(Array.isArray(dados?.compromissos) ? dados.compromissos : fallback);
+    setFiltrosSalvos(Array.isArray(dados?.filtrosSalvos) ? dados.filtrosSalvos : fallback);
   }
 
   const value: DataContextValue = {
@@ -645,6 +690,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     pacotesVendidos,
     produtos,
     compromissos,
+    filtrosSalvos,
     restoreSnapshot,
     addCliente,
     updateCliente,
@@ -704,6 +750,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     updateCompromisso,
     deleteCompromisso,
     getCompromisso,
+    addFiltroSalvo,
+    updateFiltroSalvo,
+    deleteFiltroSalvo,
+    definirFiltroPadrao,
   };
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
@@ -720,6 +770,7 @@ export interface DataContextValue {
   pacotesVendidos: PacoteVendido[];
   produtos: Produto[];
   compromissos: Compromisso[];
+  filtrosSalvos: FiltroSalvo[];
   restoreSnapshot: (dados: Partial<DadosApp> | null | undefined) => void;
   addCliente: (data: ClienteInput) => Cliente;
   updateCliente: (id: string, data: ClienteInput) => void;
@@ -779,6 +830,10 @@ export interface DataContextValue {
   updateCompromisso: (id: string, data: CompromissoInput) => void;
   deleteCompromisso: (id: string) => void;
   getCompromisso: (id: string) => Compromisso | null;
+  addFiltroSalvo: (data: FiltroSalvoInput) => FiltroSalvo;
+  updateFiltroSalvo: (id: string, data: FiltroSalvoInput) => void;
+  deleteFiltroSalvo: (id: string) => void;
+  definirFiltroPadrao: (id: string) => void;
 }
 
 export function useData(): DataContextValue {
