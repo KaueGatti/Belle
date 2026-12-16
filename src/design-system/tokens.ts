@@ -3,8 +3,8 @@
  *
  * Regra: nenhum hex ou tamanho solto dentro de telas/componentes.
  * Tudo aqui é semântico e tem uma variante para o modo claro e outra para o
- * modo escuro. A paleta antiga (src/theme/colors.ts) continua existindo para
- * as telas que ainda não foram refatoradas.
+ * modo escuro. É a única fonte de cor do app: a paleta antiga (src/theme/colors)
+ * foi removida — nada deve importar cor de fora daqui.
  */
 
 const lightColorsRaw = {
