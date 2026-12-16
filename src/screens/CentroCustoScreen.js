@@ -5,12 +5,14 @@ import { EmptyState, ListItemCard, Screen, useTheme } from '../design-system';
 import { useData } from '../context/DataContext';
 import { formatCurrency } from '../utils/format';
 import { checarBloqueio } from '../features/fechamento/bloqueio';
+import { useToast } from '../components/Toast';
 
 const TIPO_LABEL = { receita: 'Receita', despesa: 'Despesa', ambos: 'Receita e Despesa' };
 
 export default function CentroCustoScreen({ navigation }) {
   const { colors, radius, spacing, typography } = useTheme();
   const { centrosCusto, contas, fechamento } = useData();
+  const { showToast } = useToast();
 
   const lista = useMemo(() => {
     return centrosCusto

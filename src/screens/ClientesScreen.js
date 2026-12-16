@@ -4,9 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { EmptyState, Screen, useTheme } from '../design-system';
 import { useData } from '../context/DataContext';
 import { checarBloqueio } from '../features/fechamento/bloqueio';
+import { useToast } from '../components/Toast';
 
 export default function ClientesScreen({ navigation }) {
   const { clientes, fechamento } = useData();
+  const { showToast } = useToast();
   const { colors, radius, shadows, spacing, typography } = useTheme();
   const [busca, setBusca] = useState('');
 
