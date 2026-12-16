@@ -11,3 +11,6 @@ npm-debug.*
 *.mobileprovision
 *.orig.*
 .DS_Store
+
+# Mockups HTML de referencia (nao entram no app)
+preview/
