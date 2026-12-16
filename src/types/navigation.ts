@@ -27,6 +27,10 @@ export type StackParamList = {
   // Financeiro
   Financeiro: undefined;
   ContaForm: { contaId?: string | null; tipoPreset?: 'pagar' | 'receber' } | undefined;
+  // Fechamento do dia (registrada em todas as abas para o bloqueio funcionar de qualquer tela)
+  Pendencias: undefined;
+  RelatorioFechamento: { dia?: string } | undefined;
+  HistoricoFechamentos: undefined;
 };
 
 // Params das abas (navegação cruzada: navigate('AgendaTab', { screen, params }))

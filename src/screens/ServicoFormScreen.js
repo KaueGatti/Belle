@@ -7,10 +7,11 @@ import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
 import { spacing } from '../design-system/tokens';
 import { maskCurrency, maskCurrencyInput, parseCurrencyInput } from '../utils/format';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 export default function ServicoFormScreen({ route, navigation }) {
   const { servicoId } = route.params || {};
-  const { getServico, addServico, updateServico, deleteServico, servicoUsadoCount } = useData();
+  const { getServico, addServico, updateServico, deleteServico, servicoUsadoCount, fechamento } = useData();
   const { showToast } = useToast();
   const existente = servicoId ? getServico(servicoId) : null;
 
@@ -26,6 +27,7 @@ export default function ServicoFormScreen({ route, navigation }) {
   }, [navigation, existente]);
 
   function handleSalvar() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     let ok = true;
     if (!nome.trim()) {
       setErroNome('Informe o nome do serviço');
@@ -60,6 +62,7 @@ export default function ServicoFormScreen({ route, navigation }) {
   }
 
   function handleExcluir() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     const usos = servicoUsadoCount(existente.id);
     if (usos > 0) {
       Alert.alert('Não é possível excluir', `Este serviço está vinculado a ${usos} agendamento(s).`);

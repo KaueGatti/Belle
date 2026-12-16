@@ -11,7 +11,8 @@ import {
 } from '../utils/notifications';
 
 export default function NotificationSync() {
-  const { agendamentos, clientes, servicos } = useData();
+  const { agendamentos, clientes, servicos, configFechamento, fechamento } = useData();
+  const pendenciasBloqueantes = fechamento.bloqueantes.length;
   const didInit = useRef(false);
   const appState = useRef(AppState.currentState);
   const syncQueue = useRef(Promise.resolve());
@@ -28,7 +29,10 @@ export default function NotificationSync() {
           }
         }
         if (await isNotificationsEnabled()) {
-          await syncNotifications(agendamentos, clientes, servicos);
+          await syncNotifications(agendamentos, clientes, servicos, {
+            config: configFechamento,
+            pendencias: pendenciasBloqueantes,
+          });
         } else {
           await cancelAllNotifications();
         }
@@ -37,7 +41,7 @@ export default function NotificationSync() {
       }
     });
     syncQueue.current = task;
-  }, [agendamentos, clientes, servicos]);
+  }, [agendamentos, clientes, servicos, configFechamento, pendenciasBloqueantes]);
 
   const runSyncRef = useRef(runSync);
   runSyncRef.current = runSync;

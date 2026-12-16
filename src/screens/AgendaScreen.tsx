@@ -19,6 +19,7 @@ import FiltrosAtivos, { type ChipAtivo } from '../features/filtros/FiltrosAtivos
 import FiltrosSheet from '../features/filtros/FiltrosSheet';
 import FiltrosSalvosSheet from '../features/filtros/FiltrosSalvosSheet';
 import { useFiltrosSalvos } from '../features/filtros/useFiltrosSalvos';
+import { useGuardaAcao } from '../features/fechamento/useGuardaAcao';
 import {
   AGENDA_VAZIO,
   agendaDeCriterios,
@@ -76,6 +77,7 @@ export default function AgendaScreen({ navigation }: Props) {
   } | null>(null);
 
   const filtros = useFiltrosSalvos('agenda');
+  const { bloqueadoAgora } = useGuardaAcao();
   const padraoAplicado = useRef(false);
 
   useEffect(() => {
@@ -361,8 +363,14 @@ export default function AgendaScreen({ navigation }: Props) {
       />
 
       <AgendaActionsBar
-        onAgendamento={() => navigation.navigate('AgendamentoForm', { agendamentoId: null })}
-        onCompromisso={() => navigation.navigate('CompromissoForm', { compromissoId: null })}
+        onAgendamento={() => {
+          if (bloqueadoAgora()) return;
+          navigation.navigate('AgendamentoForm', { agendamentoId: null });
+        }}
+        onCompromisso={() => {
+          if (bloqueadoAgora()) return;
+          navigation.navigate('CompromissoForm', { compromissoId: null });
+        }}
       />
 
       <FiltrosSheet

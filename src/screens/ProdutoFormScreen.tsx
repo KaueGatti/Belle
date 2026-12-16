@@ -9,12 +9,13 @@ import { useData } from '../context/DataContext';
 import { spacing } from '../design-system/tokens';
 import { maskCurrency, maskCurrencyInput, parseCurrencyInput } from '../utils/format';
 import type { StackParamList } from '../types/navigation';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 type Props = NativeStackScreenProps<StackParamList, 'ProdutoForm'>;
 
 export default function ProdutoFormScreen({ route, navigation }: Props) {
   const { produtoId } = route.params || {};
-  const { getProduto, addProduto, updateProduto, deleteProduto, produtoUsadoCount } = useData();
+  const { getProduto, addProduto, updateProduto, deleteProduto, produtoUsadoCount, fechamento } = useData();
   const { showToast } = useToast();
   const existente = produtoId ? getProduto(produtoId) : null;
 
@@ -29,6 +30,7 @@ export default function ProdutoFormScreen({ route, navigation }: Props) {
   }, [navigation, existente]);
 
   function handleSalvar() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     let ok = true;
     if (!nome.trim()) {
       setErroNome('Informe o nome do produto');
@@ -57,6 +59,7 @@ export default function ProdutoFormScreen({ route, navigation }: Props) {
   }
 
   function handleExcluir() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     if (!existente) return;
     const usos = produtoUsadoCount(existente.id);
     if (usos > 0) {

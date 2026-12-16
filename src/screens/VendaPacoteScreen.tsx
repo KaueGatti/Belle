@@ -26,12 +26,13 @@ import {
 } from '../utils/format';
 import type { StackParamList } from '../types/navigation';
 import type { PacoteItem } from '../types/entities';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 type Props = NativeStackScreenProps<StackParamList, 'VendaPacote'>;
 
 export default function VendaPacoteScreen({ route, navigation }: Props) {
   const { clienteId: clientePreset } = route.params || {};
-  const { clientes, pacotes, servicos, getPacote, venderPacote, venderPacotePersonalizado } = useData();
+  const { clientes, pacotes, servicos, getPacote, venderPacote, venderPacotePersonalizado, fechamento } = useData();
   const { showToast } = useToast();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -138,6 +139,7 @@ export default function VendaPacoteScreen({ route, navigation }: Props) {
   const valorFinal = Math.max(0, valorBase - descontoValor);
 
   function handleVender() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     let ok = true;
     if (!clienteId) {
       setErroCliente('Selecione a cliente');

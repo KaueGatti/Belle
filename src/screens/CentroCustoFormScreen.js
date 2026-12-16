@@ -3,10 +3,11 @@ import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View 
 import { Button, Screen, useTheme } from '../design-system';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 export default function CentroCustoFormScreen({ route, navigation }) {
   const { centroCustoId } = route.params || {};
-  const { getCentroCusto, addCentroCusto, updateCentroCusto, deleteCentroCusto, contaCountForCentro } = useData();
+  const { getCentroCusto, addCentroCusto, updateCentroCusto, deleteCentroCusto, contaCountForCentro, fechamento } = useData();
   const { showToast } = useToast();
   const { spacing } = useTheme();
   const existente = centroCustoId ? getCentroCusto(centroCustoId) : null;
@@ -21,6 +22,7 @@ export default function CentroCustoFormScreen({ route, navigation }) {
   }, [navigation, existente]);
 
   function handleSalvar() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     if (!nome.trim()) {
       setErroNome('Informe o nome do centro de custo');
       return;
@@ -36,6 +38,7 @@ export default function CentroCustoFormScreen({ route, navigation }) {
   }
 
   function handleExcluir() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     const qtd = contaCountForCentro(existente.id);
     if (qtd > 0) {
       Alert.alert(

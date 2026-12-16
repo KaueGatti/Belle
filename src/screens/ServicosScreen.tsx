@@ -7,6 +7,7 @@ import EmptyState from '../design-system/components/EmptyState';
 import Fab from '../components/Fab';
 import SegmentedControl from '../components/SegmentedControl';
 import { useData } from '../context/DataContext';
+import { useGuardaAcao } from '../features/fechamento/useGuardaAcao';
 import { useTheme } from '../design-system/ThemeProvider';
 import { spacing, radius, type ThemeColors } from '../design-system/tokens';
 import { formatCurrency } from '../utils/format';
@@ -18,6 +19,7 @@ type Props = NativeStackScreenProps<StackParamList, 'Servicos'>;
 type Modo = 'servicos' | 'pacotes' | 'produtos';
 
 export default function ServicosScreen({ route, navigation }: Props) {
+  const { bloqueadoAgora } = useGuardaAcao();
   const { servicos, pacotes, produtos, agendamentos, pacoteUsadoCount, produtoUsadoCount } = useData();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -188,6 +190,7 @@ export default function ServicosScreen({ route, navigation }: Props) {
 
       <Fab
         onPress={() => {
+          if (bloqueadoAgora()) return;
           if (modo === 'servicos') navigation.navigate('ServicoForm', { servicoId: null });
           else if (modo === 'pacotes') navigation.navigate('PacoteForm', { pacoteId: null });
           else navigation.navigate('ProdutoForm', { produtoId: null });

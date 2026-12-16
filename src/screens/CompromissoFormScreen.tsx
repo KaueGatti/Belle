@@ -9,6 +9,7 @@ import { Button, Card, DateField, Screen, useTheme } from '../design-system';
 import { horaParaMin, todayISO } from '../utils/format';
 import type { StackParamList } from '../types/navigation';
 import type { ThemeColors } from '../design-system';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 type Props = NativeStackScreenProps<StackParamList, 'CompromissoForm'>;
 
@@ -18,7 +19,7 @@ export default function CompromissoFormScreen({ route, navigation }: Props) {
   const colors = theme.colors;
   const styles = createStyles({ colors, spacing, typography });
   const { compromissoId } = route.params || {};
-  const { getCompromisso, addCompromisso, updateCompromisso, deleteCompromisso, compromissos } = useData();
+  const { getCompromisso, addCompromisso, updateCompromisso, deleteCompromisso, compromissos, fechamento } = useData();
   const { showToast } = useToast();
   const existente = compromissoId ? getCompromisso(compromissoId) : null;
 
@@ -46,6 +47,7 @@ export default function CompromissoFormScreen({ route, navigation }: Props) {
   }
 
   function handleSalvar() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     let erroHorarioMsg = '';
     const inicio = horaParaMin(horaInicio);
     const fim = horaParaMin(horaFim);
@@ -84,6 +86,7 @@ export default function CompromissoFormScreen({ route, navigation }: Props) {
   }
 
   function handleExcluir() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     if (!existente) return;
     Alert.alert('Excluir compromisso', `Deseja excluir "${existente.titulo}"?`, [
       { text: 'Cancelar', style: 'cancel' },

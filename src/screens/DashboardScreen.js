@@ -73,9 +73,11 @@ export default function DashboardScreen({ navigation }) {
     getCliente,
     formatAgendamentoServicos,
     loading,
+    fechamento,
   } = useData();
   const { colors, radius, spacing, typography } = useTheme();
   const [periodo, setPeriodo] = useState(null);
+  const pendenciasFechamento = fechamento.pendencias.length;
 
   const resumo = useMemo(() => {
     const noPeriodo = contas.filter((conta) => contaInPeriodo(conta, periodo));
@@ -179,6 +181,66 @@ export default function DashboardScreen({ navigation }) {
             <Ionicons name="settings-outline" size={22} color={colors.mutedForeground} />
           </TouchableOpacity>
         </View>
+
+        {pendenciasFechamento > 0 ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Resolver ${pendenciasFechamento} pendências do fechamento`}
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('Pendencias')}
+            style={{ marginTop: spacing.lg }}
+          >
+            <Card style={[styles.sectionCard, { borderColor: colors.destructive }]}>
+              <View style={[styles.cardHeaderRow, { alignItems: 'center' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
+                  <Ionicons name="lock-closed" size={18} color={colors.destructive} />
+                  <Text
+                    style={[
+                      styles.cardEyebrow,
+                      { color: colors.destructive, fontFamily: typography.caption.fontFamily, marginBottom: 0 },
+                    ]}
+                  >
+                    {fechamento.bloqueado ? 'Fechamento pendente' : 'Pendências do dia'}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    backgroundColor: colors.destructiveSoft,
+                    borderRadius: radius.full,
+                    minWidth: 26,
+                    alignItems: 'center',
+                    paddingHorizontal: spacing.sm,
+                    paddingVertical: 2,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: colors.destructive,
+                      fontFamily: typography.micro.fontFamily,
+                    }}
+                  >
+                    {pendenciasFechamento}
+                  </Text>
+                </View>
+              </View>
+              <Text
+                style={[
+                  styles.cardEyebrow,
+                  {
+                    color: colors.mutedForeground,
+                    fontFamily: typography.caption.fontFamily,
+                    marginTop: spacing.sm,
+                    marginBottom: 0,
+                  },
+                ]}
+              >
+                {fechamento.bloqueado
+                  ? 'Criação e edição estão bloqueadas. Toque para resolver.'
+                  : 'Atendimentos que já passaram esperando conclusão.'}
+              </Text>
+            </Card>
+          </TouchableOpacity>
+        ) : null}
 
         {proximo ? (
           <TouchableOpacity

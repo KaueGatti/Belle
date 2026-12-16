@@ -13,6 +13,7 @@ export const ENTITIES: (keyof DadosApp)[] = [
   'produtos',
   'compromissos',
   'filtrosSalvos',
+  'fechamentos',
 ];
 
 const TABLE = 'registros';

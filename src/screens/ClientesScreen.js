@@ -3,9 +3,10 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { EmptyState, Screen, useTheme } from '../design-system';
 import { useData } from '../context/DataContext';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 export default function ClientesScreen({ navigation }) {
-  const { clientes } = useData();
+  const { clientes, fechamento } = useData();
   const { colors, radius, shadows, spacing, typography } = useTheme();
   const [busca, setBusca] = useState('');
 
@@ -93,7 +94,10 @@ export default function ClientesScreen({ navigation }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Cadastrar cliente"
-        onPress={() => navigation.navigate('ClienteForm', { clienteId: null })}
+        onPress={() => {
+          if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
+          navigation.navigate('ClienteForm', { clienteId: null });
+        }}
         style={({ pressed }) => [
           styles.fab,
           shadows.elevated,

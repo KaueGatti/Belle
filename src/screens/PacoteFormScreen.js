@@ -9,10 +9,11 @@ import { useData } from '../context/DataContext';
 import { useTheme } from '../design-system/ThemeProvider';
 import { spacing, radius } from '../design-system/tokens';
 import { formatCurrency, maskCurrency, maskCurrencyInput, parseCurrencyInput } from '../utils/format';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 export default function PacoteFormScreen({ route, navigation }) {
   const { pacoteId } = route.params || {};
-  const { servicos, getPacote, addPacote, updatePacote, deletePacote, pacoteUsadoCount } = useData();
+  const { servicos, getPacote, addPacote, updatePacote, deletePacote, pacoteUsadoCount, fechamento } = useData();
   const { showToast } = useToast();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -50,6 +51,7 @@ export default function PacoteFormScreen({ route, navigation }) {
   }
 
   function handleSalvar() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     const novosErros = {};
     if (!nome.trim()) novosErros.nome = 'Informe o nome do pacote';
     const itensValidos = itens.filter((i) => Number(i.qtd) > 0);
@@ -74,6 +76,7 @@ export default function PacoteFormScreen({ route, navigation }) {
   }
 
   function handleExcluir() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     const usos = pacoteUsadoCount(existente.id);
     if (usos > 0) {
       Alert.alert('Não é possível excluir', `Este pacote já foi vendido ${usos} vez(es).`);

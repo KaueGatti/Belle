@@ -34,7 +34,8 @@ Local-first: tudo em **AsyncStorage**, funciona offline; a nuvem (Supabase) é e
 Módulos: agenda com status e conta a receber automática, clientes + histórico, serviços,
 pacotes (venda com desconto, saldo, baixa por agendamento), produtos com estoque, financeiro
 (a pagar/receber, pagamento parcial, reversão), centros de custo, compromissos (bloqueio de
-horário), lembretes locais, backup JSON e sincronização opcional com login Google.
+horário), **fechamento do dia** (pendências, bloqueio de edição, relatórios e histórico),
+lembretes locais, backup JSON e sincronização opcional com login Google.
 
 ---
 
@@ -378,7 +379,45 @@ CentroCusto, Servico, Pacote, Produto, Compromisso. Extras:
 
 ---
 
-## 13. Convenções de código
+## 13. Filtros salvos e Fechamento do dia
+
+### 13.1 Filtros salvos (Agenda e Financeiro)
+
+- Entidade `FiltroSalvo` (`escopo: 'agenda' | 'financeiro'`, `nome`, `criterios`, `padrao`)
+  no `DataContext`, com `add/update/deleteFiltroSalvo` e `definirFiltroPadrao` (um padrão por escopo).
+- `criterios` é `Record<string, string | string[] | null>` — serializável de propósito, porque vai
+  para o espelho da nuvem. `src/features/filtros/criterios.ts` converte de/para os tipos de cada tela.
+- Componentes compartilhados: `FiltrosAtivos` (chips removíveis + contador + "Limpar tudo"),
+  `FiltrosSheet` (painel), `FiltrosSalvosSheet` (salvar/renomear/excluir/padrão) e o hook
+  `useFiltrosSalvos(escopo)`. **Nunca duplicar essa UI numa tela nova.**
+- O filtro padrão é aplicado uma vez, na montagem da tela (`padraoAplicado` ref).
+
+### 13.2 Fechamento do dia
+
+- Configuração em `src/utils/fechamento.ts` (`hora` padrão 20:00, `intervaloMin` padrão 30),
+  persistida em `FECHAMENTO_HORA`/`FECHAMENTO_INTERVALO` e editável em Configurações.
+- **Pendência** = agendamento `status: 'agendado'` com data/hora já passada.
+- **Bloqueio** = existe pendência de um dia já fechado (`estadoFechamento`). É calculado dos dados +
+  relógio (atualizado a cada 60s e ao voltar ao primeiro plano), nunca por flag salva.
+- `ultimoFechamento` trata fechamento na madrugada: hora ≤ 06:00 fecha o dia anterior
+  (casos 23:50 e 00:10 cobertos por teste manual do algoritmo).
+- **Guarda das ações**: `useGuardaAcao().bloqueadoAgora()` (telas TS) ou `checarBloqueio(...)`
+  (`features/fechamento/bloqueio.ts`, telas `.js`) no topo de cada salvar/excluir e nos FABs.
+  O `AgendamentoForm` libera correção de uma pendência (`ehPendencia`).
+- **Screens**: `Pendencias` (agrupada por dia, do mais antigo; concluir/remarcar/cancelar/faltou/
+  corrigir + deslizar + "Concluir já pagos"), `RelatorioFechamento` (ganhos/gastos/vendas, contagens,
+  seção "Amanhã" com WhatsApp e `Concluir fechamento`) e `HistoricoFechamentos` (auditoria).
+  As três estão registradas nos **quatro** stacks para funcionar de qualquer aba.
+- **Fluxo automático** (`AppNavigator`): bloqueado → abre `Pendencias`; liberado e com relatório em
+  aberto → abre `RelatorioFechamento` uma vez (`relatoriosEmAberto`).
+- **Auditoria**: `registrarResolucao({ agendamentoId, clienteNome, data, acao, detalhe })` grava em
+  `fechamentos[dia].resolucoes`; `gerarFechamento(dia)` fecha e congela o relatório.
+- **Notificações**: `syncNotifications(..., { config, pendencias })` agenda o fechamento dos próximos
+  7 dias, repetições a cada `intervaloMin` (até 8, parando às 23:59) enquanto houver pendência e um
+  lembrete às 08:00 do dia seguinte. Como tudo é re-agendado (cancel-all) na virada de dados, a
+  resolução das pendências remove os lembretes que perderam sentido.
+
+## 14. Convenções de código
 
 - **TypeScript strict** para código novo. Telas `.js` existentes só migram quando forem tocadas.
 - Componentes e estilos com `StyleSheet` + `useTheme()`; nada de cor/tamanho hardcoded.
@@ -391,7 +430,7 @@ CentroCusto, Servico, Pacote, Produto, Compromisso. Extras:
 
 ---
 
-## 14. Dívidas técnicas conhecidas
+## 15. Dívidas técnicas conhecidas
 
 Levantadas na revisão do código — **corrigir só com pedido explícito**, uma de cada vez:
 
@@ -420,7 +459,7 @@ Levantadas na revisão do código — **corrigir só com pedido explícito**, um
 
 ---
 
-## 15. Checklist antes de commitar
+## 16. Checklist antes de commitar
 
 1. `npx tsc --noEmit` sem erros.
 2. `npx expo export --platform android` sem erro de resolução.

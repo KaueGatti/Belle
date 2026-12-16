@@ -8,6 +8,8 @@ import { useAuth } from '../context/AuthContext';
 import { useSync } from '../context/SyncContext';
 import { Button, Card, Screen, useTheme } from '../design-system';
 import SegmentedControl from '../components/SegmentedControl';
+import TimeField from '../components/TimeField';
+import Input from '../components/Input';
 import { exportarBackup, salvarBackupNoDispositivo, aplicarBackup, lerArquivoBackup } from '../utils/backup';
 import {
   ensurePermissions,
@@ -41,12 +43,21 @@ function formatTrigger(trigger) {
   });
 }
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ navigation }) {
   const theme = useTheme();
   const { spacing, radius, typography } = theme;
   const colors = theme.colors;
   const styles = createStyles({ colors, spacing, radius, typography });
-  const { agendamentos, clientes, servicos, restoreSnapshot } = useData();
+  const {
+    agendamentos,
+    clientes,
+    servicos,
+    restoreSnapshot,
+    configFechamento,
+    fechamento,
+    salvarConfigFechamento,
+  } = useData();
+  const [intervaloTexto, setIntervaloTexto] = useState(String(configFechamento.intervaloMin));
   const { showToast } = useToast();
   const { user, signInWithGoogle, signOut } = useAuth();
   const { syncing, ultimaSync, ultimoErro, syncNow, configurado: syncConfigurado } = useSync();
@@ -68,6 +79,32 @@ export default function SettingsScreen() {
     refresh();
   }, []);
 
+  useEffect(() => {
+    setIntervaloTexto(String(configFechamento.intervaloMin));
+  }, [configFechamento.intervaloMin]);
+
+  async function aplicarConfigFechamento(parcial) {
+    const proxima = { ...configFechamento, ...parcial };
+    salvarConfigFechamento(proxima);
+    if (enabled) {
+      await syncNotifications(agendamentos, clientes, servicos, {
+        config: proxima,
+        pendencias: fechamento.bloqueantes.length,
+      });
+      refresh();
+    }
+    showToast('Fechamento do dia atualizado');
+  }
+
+  function alterarIntervalo(texto) {
+    const digitos = String(texto).replace(/\D/g, '');
+    setIntervaloTexto(digitos);
+    const minutos = Number(digitos);
+    if (minutos >= 10 && minutos <= 240) {
+      aplicarConfigFechamento({ intervaloMin: minutos });
+    }
+  }
+
   async function toggle(value) {
     setEnabled(value);
     await setNotificationsEnabled(value);
@@ -80,7 +117,10 @@ export default function SettingsScreen() {
         showToast('Permissão de notificações negada', 'error');
         return;
       }
-      await syncNotifications(agendamentos, clientes, servicos);
+      await syncNotifications(agendamentos, clientes, servicos, {
+        config: configFechamento,
+        pendencias: fechamento.bloqueantes.length,
+      });
       showToast('Notificações ativadas');
     } else {
       await cancelAllNotifications();
@@ -230,6 +270,46 @@ export default function SettingsScreen() {
               ]}
               value={theme.mode}
               onChange={(v) => theme.setMode(v)}
+            />
+          </View>
+        </Card>
+
+        <Card style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.iconWrap}>
+              <Ionicons name="moon-outline" size={20} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>Fechamento do dia</Text>
+              <Text style={styles.subtitle}>
+                No horário abaixo o app lembra de revisar hoje e amanhã. Com pendências em aberto,
+                criação e edição ficam bloqueadas até resolver.
+              </Text>
+            </View>
+          </View>
+          <View style={{ marginTop: spacing.md }}>
+            <TimeField
+              label="Horário de fechamento"
+              value={configFechamento.hora}
+              onChange={(hora) => aplicarConfigFechamento({ hora })}
+              required
+            />
+            <Input
+              label="Repetir o lembrete a cada (minutos)"
+              value={intervaloTexto}
+              onChangeText={alterarIntervalo}
+              keyboardType="number-pad"
+              placeholder="30"
+            />
+            <Text style={styles.subtitle}>
+              Entre 10 e 240 minutos. O lembrete para às 23:59 e, se algo continuar em aberto,
+              volta às 08:00 do dia seguinte.
+            </Text>
+            <Button
+              title="Ver histórico de fechamentos"
+              variant="outline"
+              onPress={() => navigation.navigate('HistoricoFechamentos')}
+              style={{ marginTop: spacing.md }}
             />
           </View>
         </Card>

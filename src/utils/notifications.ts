@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { STORAGE_KEYS, loadItem, saveItem } from './storage';
 import { todayISO, formatDateShortWeekday } from './format';
 import type { Agendamento, Cliente, Servico } from '../types/entities';
+import { normalizarConfig, HORA_LEMBRETE_MANHA, type ConfigFechamento } from './fechamento';
 
 export const SUMMARY_HOUR = 6;
 export const SUMMARY_MINUTE = 0;
@@ -65,6 +66,17 @@ function pad(n: number) {
   return String(n).padStart(2, '0');
 }
 
+export interface FechamentoNotificacoes {
+  config: ConfigFechamento;
+  pendencias: number;
+}
+
+function instante(diaISO: string, hora: string): Date {
+  const [ano, mes, dia] = diaISO.split('-').map(Number);
+  const [hh, mm] = hora.split(':').map(Number);
+  return new Date(ano, (mes || 1) - 1, dia || 1, hh || 0, mm || 0, 0, 0);
+}
+
 function addDaysISO(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(y, m - 1, d);
@@ -114,7 +126,8 @@ function buildDaySummary(
 export async function syncNotifications(
   agendamentos: Agendamento[],
   clientes: Cliente[],
-  servicos: Servico[]
+  servicos: Servico[],
+  fechamento?: FechamentoNotificacoes
 ): Promise<void> {
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
@@ -161,6 +174,65 @@ export async function syncNotifications(
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: trigger },
       });
+    }
+
+    if (fechamento) {
+      const config = normalizarConfig(fechamento.config);
+      const pendencias = Math.max(0, Number(fechamento.pendencias) || 0);
+
+      // Fechamento todo dia no horário configurado (próximos 7 dias).
+      for (let i = 0; i < SUMMARY_DAYS_AHEAD; i++) {
+        const dia = addDaysISO(hoje, i);
+        const trigger = instante(dia, config.hora);
+        if (trigger.getTime() <= agora) continue;
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: 'Fechamento do dia',
+            body: 'Revise os agendamentos de hoje e confira a agenda de amanhã.',
+            sound: 'default',
+            ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
+            data: { type: 'fechamento', dia },
+          },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: trigger },
+        });
+      }
+
+      // Lembrete insistente enquanto houver pendência: repetições hoje + manhã seguinte.
+      if (pendencias > 0) {
+        const [ano, mes, diaNumero] = hoje.split('-').map(Number);
+        const limiteHoje = new Date(ano, (mes || 1) - 1, diaNumero || 1, 23, 59, 0, 0);
+        let proximo = new Date(agora + config.intervaloMin * 60 * 1000);
+        let repeticao = 0;
+
+        while (proximo.getTime() <= limiteHoje.getTime() && repeticao < 8) {
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: 'Pendências do fechamento',
+              body: `${pendencias} ${pendencias === 1 ? 'agendamento precisa' : 'agendamentos precisam'} de resolução para liberar o app.`,
+              sound: 'default',
+              ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
+              data: { type: 'pendencias' },
+            },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: proximo },
+          });
+          proximo = new Date(proximo.getTime() + config.intervaloMin * 60 * 1000);
+          repeticao += 1;
+        }
+
+        const manha = instante(addDaysISO(hoje, 1), `${pad(HORA_LEMBRETE_MANHA)}:00`);
+        if (manha.getTime() > agora) {
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: 'Fechamento em aberto',
+              body: 'As pendências de ontem continuam bloqueando o app. Resolva para voltar a editar.',
+              sound: 'default',
+              ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
+              data: { type: 'pendencias' },
+            },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: manha },
+          });
+        }
+      }
     }
   } catch (e) {
     console.warn('Falha ao sincronizar notificações', e);

@@ -12,6 +12,7 @@ import type {
   Compromisso,
   Conta,
   DadosApp,
+  Fechamento,
   FiltroSalvo,
   Pacote,
   PacoteVendido,
@@ -32,6 +33,7 @@ const DATA_KEYS: StorageKey[] = [
   STORAGE_KEYS.PRODUTOS,
   STORAGE_KEYS.COMPROMISSOS,
   STORAGE_KEYS.FILTROS_SALVOS,
+  STORAGE_KEYS.FECHAMENTOS,
 ];
 
 const SNAPSHOT_KEYS: (keyof DadosApp)[] = [
@@ -45,11 +47,12 @@ const SNAPSHOT_KEYS: (keyof DadosApp)[] = [
   'produtos',
   'compromissos',
   'filtrosSalvos',
+  'fechamentos',
 ];
 
 // Chaves obrigatórias na validação. 'compromissos' é opcional para aceitar
 // backups antigos gerados antes da entidade existir.
-const SNAPSHOT_OPCIONAIS: (keyof DadosApp)[] = ['compromissos', 'filtrosSalvos'];
+const SNAPSHOT_OPCIONAIS: (keyof DadosApp)[] = ['compromissos', 'filtrosSalvos', 'fechamentos'];
 const SNAPSHOT_REQUIRED_KEYS: (keyof DadosApp)[] = SNAPSHOT_KEYS.filter(
   (k) => !SNAPSHOT_OPCIONAIS.includes(k)
 );
@@ -67,6 +70,7 @@ export async function collectSnapshot(): Promise<BackupSnapshot> {
     produtos,
     compromissos,
     filtrosSalvos,
+    fechamentos,
   ] = await Promise.all([
       loadItem<Cliente[]>(STORAGE_KEYS.CLIENTES, []),
       loadItem<Agendamento[]>(STORAGE_KEYS.AGENDAMENTOS, []),
@@ -78,6 +82,7 @@ export async function collectSnapshot(): Promise<BackupSnapshot> {
       loadItem<Produto[]>(STORAGE_KEYS.PRODUTOS, []),
       loadItem<Compromisso[]>(STORAGE_KEYS.COMPROMISSOS, []),
       loadItem<FiltroSalvo[]>(STORAGE_KEYS.FILTROS_SALVOS, []),
+      loadItem<Fechamento[]>(STORAGE_KEYS.FECHAMENTOS, []),
     ]);
   return {
     versao: BACKUP_VERSION,
@@ -93,6 +98,7 @@ export async function collectSnapshot(): Promise<BackupSnapshot> {
       produtos,
       compromissos,
       filtrosSalvos,
+      fechamentos,
     },
   };
 }

@@ -2,10 +2,21 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
+import { AppState } from 'react-native';
 import { STORAGE_KEYS, loadItem, saveItem } from '../utils/storage';
+import {
+  diasSemRelatorio,
+  estadoFechamento,
+  loadConfigFechamento,
+  normalizarConfig,
+  relatorioDoDia,
+  saveConfigFechamento as persistirConfigFechamento,
+  type ConfigFechamento,
+} from '../utils/fechamento';
 import { generateId, todayISO } from '../utils/format';
 import {
   Cliente,
@@ -20,7 +31,10 @@ import {
   ProdutoItem,
   Compromisso,
   DadosApp,
+  Fechamento,
   FiltroSalvo,
+  ResolucaoFechamento,
+  AcaoResolucao,
   UsoPacote,
 } from '../types/entities';
 
@@ -56,13 +70,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [compromissos, setCompromissos] = useState<Compromisso[]>([]);
   const [filtrosSalvos, setFiltrosSalvos] = useState<FiltroSalvo[]>([]);
+  const [fechamentos, setFechamentos] = useState<Fechamento[]>([]);
+  const [configFechamento, setConfigFechamento] = useState<ConfigFechamento>({
+    hora: '20:00',
+    intervaloMin: 30,
+  });
+  const [agora, setAgora] = useState<Date>(() => new Date());
 
   const hasLoaded = useRef(false);
 
   // Carrega dados persistidos na inicialização
   useEffect(() => {
     (async () => {
-      const [c, a, f, cc, seeded, sv, pc, pv, pr, cp, fs] = await Promise.all([
+      const [c, a, f, cc, seeded, sv, pc, pv, pr, cp, fs, fe, cfg] = await Promise.all([
         loadItem<Cliente[]>(STORAGE_KEYS.CLIENTES, []),
         loadItem<Agendamento[]>(STORAGE_KEYS.AGENDAMENTOS, []),
         loadItem<Conta[]>(STORAGE_KEYS.CONTAS, []),
@@ -74,6 +94,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         loadItem<Produto[]>(STORAGE_KEYS.PRODUTOS, []),
         loadItem<Compromisso[]>(STORAGE_KEYS.COMPROMISSOS, []),
         loadItem<FiltroSalvo[]>(STORAGE_KEYS.FILTROS_SALVOS, []),
+        loadItem<Fechamento[]>(STORAGE_KEYS.FECHAMENTOS, []),
+        loadConfigFechamento(),
       ]);
 
       setClientes(c);
@@ -85,6 +107,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setProdutos(pr);
       setCompromissos(cp);
       setFiltrosSalvos(Array.isArray(fs) ? fs : []);
+      setFechamentos(Array.isArray(fe) ? fe : []);
+      setConfigFechamento(cfg);
 
       if (!seeded && cc.length === 0) {
         setCentrosCusto(CENTROS_PADRAO);
@@ -139,6 +163,40 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (hasLoaded.current) saveItem(STORAGE_KEYS.FILTROS_SALVOS, filtrosSalvos);
   }, [filtrosSalvos]);
+
+  useEffect(() => {
+    if (hasLoaded.current) saveItem(STORAGE_KEYS.FECHAMENTOS, fechamentos);
+  }, [fechamentos]);
+
+  // Relógio do app: o fechamento depende do horário, então o estado precisa
+  // evoluir sozinho (e a cada volta ao primeiro plano) enquanto o app está aberto.
+  useEffect(() => {
+    const id = setInterval(() => setAgora(new Date()), 60 * 1000);
+    const inscricao = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') setAgora(new Date());
+    });
+    return () => {
+      clearInterval(id);
+      inscricao.remove();
+    };
+  }, []);
+
+  const fechamento = useMemo(
+    () => estadoFechamento(agendamentos, configFechamento, agora),
+    [agendamentos, configFechamento, agora]
+  );
+  const relatoriosEmAberto = useMemo(
+    () =>
+      diasSemRelatorio(
+        agendamentos,
+        contas,
+        pacotesVendidos,
+        fechamentos,
+        configFechamento,
+        agora
+      ),
+    [agendamentos, contas, pacotesVendidos, fechamentos, configFechamento, agora]
+  );
 
   // ---------- Clientes ----------
   function addCliente(data: ClienteInput): Cliente {
@@ -664,6 +722,80 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // ---------- Fechamento do dia ----------
+  function salvarConfigFechamento(config: Partial<ConfigFechamento>) {
+    const normalizada = normalizarConfig({ ...configFechamento, ...config });
+    setConfigFechamento(normalizada);
+    persistirConfigFechamento(normalizada);
+    setAgora(new Date());
+  }
+
+  function registrarResolucao(entrada: {
+    agendamentoId: string;
+    clienteNome: string;
+    data: string;
+    acao: AcaoResolucao;
+    detalhe?: string;
+  }) {
+    const resolucao: ResolucaoFechamento = {
+      id: generateId('rs'),
+      agendamentoId: entrada.agendamentoId,
+      clienteNome: entrada.clienteNome,
+      data: entrada.data,
+      acao: entrada.acao,
+      detalhe: entrada.detalhe,
+      feitoEm: Date.now(),
+    };
+
+    setFechamentos((prev) => {
+      const existente = prev.find((f) => f.dia === entrada.data);
+      if (!existente) {
+        return [
+          {
+            id: generateId('fc'),
+            dia: entrada.data,
+            relatorio: relatorioDoDia(entrada.data, agendamentos, contas, pacotesVendidos, [resolucao]),
+            resolucoes: [resolucao],
+            geradoEm: null,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          },
+          ...prev,
+        ];
+      }
+      return prev.map((f) =>
+        f.id === existente.id
+          ? { ...f, resolucoes: [...f.resolucoes, resolucao], updatedAt: Date.now() }
+          : f
+      );
+    });
+  }
+
+  function gerarFechamento(dia: string): Fechamento {
+    const existente = fechamentos.find((f) => f.dia === dia);
+    const resolucoes = existente?.resolucoes ?? [];
+    const relatorio = relatorioDoDia(dia, agendamentos, contas, pacotesVendidos, resolucoes);
+    const registro: Fechamento = {
+      id: existente?.id ?? generateId('fc'),
+      dia,
+      relatorio,
+      resolucoes,
+      geradoEm: Date.now(),
+      createdAt: existente?.createdAt ?? Date.now(),
+      updatedAt: Date.now(),
+    };
+    setFechamentos((prev) => {
+      const achou = prev.some((f) => f.dia === dia);
+      if (!achou) return [registro, ...prev];
+      return prev.map((f) => (f.dia === dia ? { ...registro } : f));
+    });
+    return registro;
+  }
+
+  function getFechamento(dia: string): Fechamento | null {
+    return fechamentos.find((f) => f.dia === dia) || null;
+  }
+
   // Substitui todos os dados de uma vez (usado no import de backup e no sync)
   function restoreSnapshot(dados: Partial<DadosApp> | null | undefined) {
     const fallback: [] = [];
@@ -677,6 +809,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setProdutos(Array.isArray(dados?.produtos) ? dados.produtos : fallback);
     setCompromissos(Array.isArray(dados?.compromissos) ? dados.compromissos : fallback);
     setFiltrosSalvos(Array.isArray(dados?.filtrosSalvos) ? dados.filtrosSalvos : fallback);
+    setFechamentos(Array.isArray(dados?.fechamentos) ? dados.fechamentos : fallback);
   }
 
   const value: DataContextValue = {
@@ -691,6 +824,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     produtos,
     compromissos,
     filtrosSalvos,
+    fechamentos,
+    configFechamento,
+    agora,
+    fechamento,
+    relatoriosEmAberto,
+    salvarConfigFechamento,
+    registrarResolucao,
+    gerarFechamento,
+    getFechamento,
     restoreSnapshot,
     addCliente,
     updateCliente,
@@ -771,6 +913,21 @@ export interface DataContextValue {
   produtos: Produto[];
   compromissos: Compromisso[];
   filtrosSalvos: FiltroSalvo[];
+  fechamentos: Fechamento[];
+  configFechamento: ConfigFechamento;
+  agora: Date;
+  fechamento: ReturnType<typeof estadoFechamento>;
+  relatoriosEmAberto: string[];
+  salvarConfigFechamento: (config: Partial<ConfigFechamento>) => void;
+  registrarResolucao: (entrada: {
+    agendamentoId: string;
+    clienteNome: string;
+    data: string;
+    acao: AcaoResolucao;
+    detalhe?: string;
+  }) => void;
+  gerarFechamento: (dia: string) => Fechamento;
+  getFechamento: (dia: string) => Fechamento | null;
   restoreSnapshot: (dados: Partial<DadosApp> | null | undefined) => void;
   addCliente: (data: ClienteInput) => Cliente;
   updateCliente: (id: string, data: ClienteInput) => void;

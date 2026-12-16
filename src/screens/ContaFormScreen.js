@@ -16,10 +16,11 @@ import { Button, DateField, Screen, useTheme } from '../design-system';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
 import { maskCurrency, maskCurrencyInput, parseCurrencyInput, todayISO } from '../utils/format';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 export default function ContaFormScreen({ route, navigation }) {
   const { contaId, tipoPreset } = route.params || {};
-  const { getConta, addConta, updateConta, deleteConta, centrosCusto, clientes } = useData();
+  const { getConta, addConta, updateConta, deleteConta, centrosCusto, clientes, fechamento } = useData();
   const { showToast } = useToast();
   const { colors, spacing, typography } = useTheme();
   const existente = contaId ? getConta(contaId) : null;
@@ -60,6 +61,7 @@ export default function ContaFormScreen({ route, navigation }) {
   }
 
   function handleSalvar() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     if (!validar()) return;
     const valor = parseCurrencyInput(valorTexto);
     const valorPago = parseCurrencyInput(valorPagoTexto);
@@ -85,6 +87,7 @@ export default function ContaFormScreen({ route, navigation }) {
   }
 
   function handleExcluir() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     Alert.alert('Excluir conta', `Deseja excluir "${existente.descricao}"?`, [
       { text: 'Cancelar', style: 'cancel' },
       {

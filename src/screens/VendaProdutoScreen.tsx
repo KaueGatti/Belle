@@ -17,12 +17,13 @@ import { spacing, radius, type ThemeColors } from '../design-system/tokens';
 import { formatCurrency, maskCurrencyInput, parseCurrencyInput, todayISO } from '../utils/format';
 import type { StackParamList } from '../types/navigation';
 import type { ProdutoItem } from '../types/entities';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 type Props = NativeStackScreenProps<StackParamList, 'VendaProduto'>;
 
 export default function VendaProdutoScreen({ route, navigation }: Props) {
   const { clienteId: clientePreset } = route.params || {};
-  const { clientes, produtos, venderProduto } = useData();
+  const { clientes, produtos, venderProduto, fechamento } = useData();
   const { showToast } = useToast();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -79,6 +80,7 @@ export default function VendaProdutoScreen({ route, navigation }: Props) {
   );
 
   function handleVender() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     let ok = true;
     if (!clienteId) {
       setErroCliente('Selecione a cliente');

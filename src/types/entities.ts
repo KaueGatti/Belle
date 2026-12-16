@@ -151,6 +151,42 @@ export interface FiltroSalvo {
   updatedAt?: number;
 }
 
+export type AcaoResolucao = 'concluiu' | 'remarcou' | 'cancelou' | 'faltou' | 'corrigiu';
+
+// Auditoria de cada ação feita ao resolver uma pendência do fechamento.
+export interface ResolucaoFechamento {
+  id: string;
+  agendamentoId: string;
+  clienteNome: string;
+  data: string; // dia original do agendamento
+  acao: AcaoResolucao;
+  detalhe?: string;
+  feitoEm: number;
+}
+
+export interface RelatorioFechamento {
+  dia: string;
+  ganhos: number;
+  gastos: number;
+  vendas: number;
+  concluidos: number;
+  cancelados: number;
+  faltas: number;
+  remarcados: number;
+  agendamentos: number;
+}
+
+// Um dia fechado: relatório do dia + auditoria das resoluções.
+export interface Fechamento {
+  id: string;
+  dia: string;
+  relatorio: RelatorioFechamento;
+  resolucoes: ResolucaoFechamento[];
+  geradoEm: number | null;
+  createdAt: number;
+  updatedAt?: number;
+}
+
 export interface DadosApp {
   clientes: Cliente[];
   agendamentos: Agendamento[];
@@ -162,6 +198,7 @@ export interface DadosApp {
   produtos: Produto[];
   compromissos: Compromisso[];
   filtrosSalvos: FiltroSalvo[];
+  fechamentos: Fechamento[];
 }
 
 export interface BackupSnapshot {

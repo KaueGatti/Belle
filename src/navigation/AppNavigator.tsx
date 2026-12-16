@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, Platform } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, CommonActions } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -30,6 +30,11 @@ import PacoteFormScreen from '../screens/PacoteFormScreen';
 import ProdutoFormScreen from '../screens/ProdutoFormScreen';
 import VendaProdutoScreen from '../screens/VendaProdutoScreen';
 import SpeedDial, { type SpeedDialAction } from '../components/SpeedDial';
+import PendenciasScreen from '../screens/PendenciasScreen';
+import RelatorioFechamentoScreen from '../screens/RelatorioFechamentoScreen';
+import HistoricoFechamentosScreen from '../screens/HistoricoFechamentosScreen';
+import { useData } from '../context/DataContext';
+import { useToast } from '../components/Toast';
 
 const Tab = createBottomTabNavigator<TabParamList>();
 const Stack = createNativeStackNavigator<StackParamList>();
@@ -69,6 +74,9 @@ function irParaRaizDaAba() {
 const FAB_HIDDEN_SCREENS = new Set<string>([
   'AgendamentoForm',
   'CompromissoForm',
+  'Pendencias',
+  'RelatorioFechamento',
+  'HistoricoFechamentos',
   'ClienteForm',
   'ServicoForm',
   'PacoteForm',
@@ -117,6 +125,19 @@ function useStackScreenOptions(): NativeStackNavigationOptions {
 }
 
 function HomeSpeedDial({ bottomOffset = 0 }: { bottomOffset?: number }) {
+  const { fechamento } = useData();
+  const { showToast } = useToast();
+
+  // Com o fechamento em aberto nada é criado: a pessoa é levada às pendências.
+  function protegida(acao: () => void) {
+    if (!fechamento.bloqueado) {
+      acao();
+      return;
+    }
+    showToast('Fechamento em aberto: resolva as pendências para criar', 'error');
+    navigationRef.navigate('DashboardTab', { screen: 'Pendencias', initial: false });
+  }
+
   // initial: false = ao criar o stack da aba preguiçosamente, mantém a
   // tela-raiz da aba na base (sem isso "Sair"/voltar quebram).
   const actions: SpeedDialAction[] = [
@@ -125,55 +146,70 @@ function HomeSpeedDial({ bottomOffset = 0 }: { bottomOffset?: number }) {
       icon: 'calendar',
       label: 'Novo Agendamento',
       onPress: () =>
-        navigationRef.navigate('AgendaTab', { screen: 'AgendamentoForm', params: { agendamentoId: null }, initial: false }),
+        protegida(() =>
+          navigationRef.navigate('AgendaTab', { screen: 'AgendamentoForm', params: { agendamentoId: null }, initial: false })
+        ),
     },
     {
       key: 'novo-compromisso',
       icon: 'lock-closed',
       label: 'Novo Compromisso',
       onPress: () =>
-        navigationRef.navigate('AgendaTab', { screen: 'CompromissoForm', params: { compromissoId: null }, initial: false }),
+        protegida(() =>
+          navigationRef.navigate('AgendaTab', { screen: 'CompromissoForm', params: { compromissoId: null }, initial: false })
+        ),
     },
     {
       key: 'cadastrar-cliente',
       icon: 'person-add',
       label: 'Cadastrar Cliente',
       onPress: () =>
-        navigationRef.navigate('ClientesTab', { screen: 'ClienteForm', params: { clienteId: null }, initial: false }),
+        protegida(() =>
+          navigationRef.navigate('ClientesTab', { screen: 'ClienteForm', params: { clienteId: null }, initial: false })
+        ),
     },
     {
       key: 'vender-pacote',
       icon: 'gift',
       label: 'Vender Pacote',
       onPress: () =>
-        navigationRef.navigate('ClientesTab', { screen: 'VendaPacote', params: { clienteId: null }, initial: false }),
+        protegida(() =>
+          navigationRef.navigate('ClientesTab', { screen: 'VendaPacote', params: { clienteId: null }, initial: false })
+        ),
     },
     {
       key: 'servicos',
       icon: 'cut',
       label: 'Serviços & Pacotes',
       onPress: () =>
-        navigationRef.navigate('DashboardTab', { screen: 'Servicos', params: { modo: 'servicos' }, initial: false }),
+        protegida(() =>
+          navigationRef.navigate('DashboardTab', { screen: 'Servicos', params: { modo: 'servicos' }, initial: false })
+        ),
     },
     {
       key: 'produtos',
       icon: 'bag-handle',
       label: 'Produtos',
       onPress: () =>
-        navigationRef.navigate('DashboardTab', { screen: 'Servicos', params: { modo: 'produtos' }, initial: false }),
+        protegida(() =>
+          navigationRef.navigate('DashboardTab', { screen: 'Servicos', params: { modo: 'produtos' }, initial: false })
+        ),
     },
     {
       key: 'nova-conta',
       icon: 'wallet',
       label: 'Nova Conta',
       onPress: () =>
-        navigationRef.navigate('FinanceiroTab', { screen: 'ContaForm', params: { contaId: null }, initial: false }),
+        protegida(() =>
+          navigationRef.navigate('FinanceiroTab', { screen: 'ContaForm', params: { contaId: null }, initial: false })
+        ),
     },
     {
       key: 'categorias',
       icon: 'pricetags',
       label: 'Categorias',
-      onPress: () => navigationRef.navigate('DashboardTab', { screen: 'CentroCusto', initial: false }),
+      onPress: () =>
+        protegida(() => navigationRef.navigate('DashboardTab', { screen: 'CentroCusto', initial: false })),
     },
   ];
 
@@ -193,6 +229,17 @@ function DashboardStack() {
       <Stack.Screen name="VendaProduto" component={VendaProdutoScreen} options={{ title: 'Vender Produtos' }} />
       <Stack.Screen name="CentroCusto" component={CentroCustoScreen} options={{ title: 'Centro de Custo' }} />
       <Stack.Screen name="CentroCustoForm" component={CentroCustoFormScreen} />
+      <Stack.Screen name="Pendencias" component={PendenciasScreen} options={{ title: 'Pendências' }} />
+      <Stack.Screen
+        name="RelatorioFechamento"
+        component={RelatorioFechamentoScreen}
+        options={{ title: 'Fechamento do dia' }}
+      />
+      <Stack.Screen
+        name="HistoricoFechamentos"
+        component={HistoricoFechamentosScreen}
+        options={{ title: 'Histórico de fechamentos' }}
+      />
     </Stack.Navigator>
   );
 }
@@ -208,6 +255,18 @@ function AgendaStack() {
         component={CompromissoFormScreen}
         options={{ title: 'Novo Compromisso' }}
       />
+            <Stack.Screen name="Configuracoes" component={SettingsScreen} options={{ title: 'Configurações' }} />
+      <Stack.Screen name="Pendencias" component={PendenciasScreen} options={{ title: 'Pendências' }} />
+      <Stack.Screen
+        name="RelatorioFechamento"
+        component={RelatorioFechamentoScreen}
+        options={{ title: 'Fechamento do dia' }}
+      />
+      <Stack.Screen
+        name="HistoricoFechamentos"
+        component={HistoricoFechamentosScreen}
+        options={{ title: 'Histórico de fechamentos' }}
+      />
     </Stack.Navigator>
   );
 }
@@ -222,6 +281,18 @@ function ClientesStack() {
       <Stack.Screen name="ClienteHistorico" component={ClienteHistoricoScreen} />
       <Stack.Screen name="ClientePacotes" component={ClientePacotesScreen} />
       <Stack.Screen name="VendaPacote" component={VendaPacoteScreen} />
+            <Stack.Screen name="Configuracoes" component={SettingsScreen} options={{ title: 'Configurações' }} />
+      <Stack.Screen name="Pendencias" component={PendenciasScreen} options={{ title: 'Pendências' }} />
+      <Stack.Screen
+        name="RelatorioFechamento"
+        component={RelatorioFechamentoScreen}
+        options={{ title: 'Fechamento do dia' }}
+      />
+      <Stack.Screen
+        name="HistoricoFechamentos"
+        component={HistoricoFechamentosScreen}
+        options={{ title: 'Histórico de fechamentos' }}
+      />
     </Stack.Navigator>
   );
 }
@@ -232,6 +303,18 @@ function FinanceiroStack() {
     <Stack.Navigator screenOptions={stackScreenOptions}>
       <Stack.Screen name="Financeiro" component={FinanceiroScreen} options={{ title: 'Financeiro', headerRight: () => null }} />
       <Stack.Screen name="ContaForm" component={ContaFormScreen} />
+            <Stack.Screen name="Configuracoes" component={SettingsScreen} options={{ title: 'Configurações' }} />
+      <Stack.Screen name="Pendencias" component={PendenciasScreen} options={{ title: 'Pendências' }} />
+      <Stack.Screen
+        name="RelatorioFechamento"
+        component={RelatorioFechamentoScreen}
+        options={{ title: 'Fechamento do dia' }}
+      />
+      <Stack.Screen
+        name="HistoricoFechamentos"
+        component={HistoricoFechamentosScreen}
+        options={{ title: 'Histórico de fechamentos' }}
+      />
     </Stack.Navigator>
   );
 }
@@ -248,9 +331,37 @@ export default function AppNavigator() {
   const { colors, typography } = useTheme();
   const fabHidden = useFabHidden();
   const tabBarHeight = 62 + insets.bottom;
+  const { fechamento, relatoriosEmAberto } = useData();
+  const [pronto, setPronto] = useState(false);
+  const avisouBloqueio = useRef(false);
+  const relatorioMostrado = useRef<string | null>(null);
+
+  // Fluxo de fechamento: bloqueado abre as pendências; liberado, o relatório do
+  // dia aparece uma única vez (na primeira abertura depois da resolução).
+  useEffect(() => {
+    if (!pronto || !navigationRef.isReady()) return;
+
+    if (fechamento.bloqueado) {
+      if (avisouBloqueio.current) return;
+      avisouBloqueio.current = true;
+      navigationRef.navigate('DashboardTab', { screen: 'Pendencias', initial: false });
+      return;
+    }
+
+    avisouBloqueio.current = false;
+    const dia = relatoriosEmAberto[0];
+    if (dia && relatorioMostrado.current !== dia) {
+      relatorioMostrado.current = dia;
+      navigationRef.navigate('DashboardTab', {
+        screen: 'RelatorioFechamento',
+        params: { dia },
+        initial: false,
+      });
+    }
+  }, [pronto, fechamento.bloqueado, relatoriosEmAberto]);
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} onReady={() => setPronto(true)}>
       <View style={{ flex: 1 }}>
         <Tab.Navigator
           screenListeners={({ route }) => ({

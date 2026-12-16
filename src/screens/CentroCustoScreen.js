@@ -4,12 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { EmptyState, ListItemCard, Screen, useTheme } from '../design-system';
 import { useData } from '../context/DataContext';
 import { formatCurrency } from '../utils/format';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 const TIPO_LABEL = { receita: 'Receita', despesa: 'Despesa', ambos: 'Receita e Despesa' };
 
 export default function CentroCustoScreen({ navigation }) {
   const { colors, radius, spacing, typography } = useTheme();
-  const { centrosCusto, contas } = useData();
+  const { centrosCusto, contas, fechamento } = useData();
 
   const lista = useMemo(() => {
     return centrosCusto
@@ -71,7 +72,10 @@ export default function CentroCustoScreen({ navigation }) {
         }}
       />
       <FloatingActionButton
-        onPress={() => navigation.navigate('CentroCustoForm', { centroCustoId: null })}
+        onPress={() => {
+          if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
+          navigation.navigate('CentroCustoForm', { centroCustoId: null });
+        }}
       />
     </Screen>
   );

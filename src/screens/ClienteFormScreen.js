@@ -4,6 +4,7 @@ import { Button, Card, Screen, useTheme } from '../design-system';
 import { useToast } from '../components/Toast';
 import { useData } from '../context/DataContext';
 import { formatCurrency, maskPhone } from '../utils/format';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 function FormField({ label, value, onChangeText, placeholder, error, multiline, keyboardType, required }) {
   const { colors, radius, spacing, typography } = useTheme();
@@ -46,7 +47,7 @@ function FormField({ label, value, onChangeText, placeholder, error, multiline, 
 
 export default function ClienteFormScreen({ route, navigation }) {
   const { clienteId, nomePreset } = route.params || {};
-  const { getCliente, addCliente, updateCliente, deleteCliente, agendamentos, contas } = useData();
+  const { getCliente, addCliente, updateCliente, deleteCliente, agendamentos, contas, fechamento } = useData();
   const { colors, spacing, typography } = useTheme();
   const { showToast } = useToast();
   const existente = clienteId ? getCliente(clienteId) : null;
@@ -71,6 +72,7 @@ export default function ClienteFormScreen({ route, navigation }) {
   }, [clienteId, agendamentos, contas]);
 
   function handleSalvar() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     if (!nome.trim()) {
       setErroNome('Informe o nome da cliente');
       return;
@@ -86,6 +88,7 @@ export default function ClienteFormScreen({ route, navigation }) {
   }
 
   function handleExcluir() {
+    if (checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     Alert.alert('Excluir cliente', `Deseja excluir "${existente.nome}"? Esta ação não pode ser desfeita.`, [
       { text: 'Cancelar', style: 'cancel' },
       {

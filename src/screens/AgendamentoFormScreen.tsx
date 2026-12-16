@@ -34,6 +34,7 @@ import {
 import type { StackParamList, TabParamList } from '../types/navigation';
 import type { Agendamento, Compromisso, PacoteVendido, ProdutoItem, UsoPacote } from '../types/entities';
 import type { ThemeColors } from '../design-system';
+import { checarBloqueio } from '../features/fechamento/bloqueio';
 
 type Props = NativeStackScreenProps<StackParamList, 'AgendamentoForm'>;
 
@@ -67,8 +68,7 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
     debitarUsosPacote,
     restaurarUsosPacote,
     baixarEstoqueProdutos,
-    restaurarEstoqueProdutos,
-  } = useData();
+    restaurarEstoqueProdutos, fechamento } = useData();
   const { showToast } = useToast();
   const tabNavigation = navigation.getParent<BottomTabNavigationProp<TabParamList>>();
 
@@ -660,6 +660,10 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
   }
 
   function handleSalvar() {
+    const ehPendencia = existente
+      ? fechamento.pendencias.some((pendencia) => pendencia.id === existente.id)
+      : false;
+    if (!ehPendencia && checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     if (!validar()) {
       const c = achaConflito(data, hora);
       if (c) {
@@ -789,6 +793,10 @@ export default function AgendamentoFormScreen({ route, navigation }: Props) {
   }
 
   function handleExcluir() {
+    const ehPendencia = existente
+      ? fechamento.pendencias.some((pendencia) => pendencia.id === existente.id)
+      : false;
+    if (!ehPendencia && checarBloqueio(fechamento.bloqueado, navigation, showToast)) return;
     if (!existente) return;
     Alert.alert(
       'Excluir agendamento',

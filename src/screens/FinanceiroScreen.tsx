@@ -22,6 +22,7 @@ import FiltrosAtivos, { type ChipAtivo } from '../features/filtros/FiltrosAtivos
 import FiltrosSheet from '../features/filtros/FiltrosSheet';
 import FiltrosSalvosSheet from '../features/filtros/FiltrosSalvosSheet';
 import { useFiltrosSalvos } from '../features/filtros/useFiltrosSalvos';
+import { useGuardaAcao } from '../features/fechamento/useGuardaAcao';
 import {
   FINANCEIRO_VAZIO,
   criteriosDeFinanceiro,
@@ -101,6 +102,7 @@ export default function FinanceiroScreen({ navigation }: Props) {
   const [erroPagamento, setErroPagamento] = useState('');
 
   const filtros = useFiltrosSalvos('financeiro');
+  const { bloqueadoAgora } = useGuardaAcao();
   const padraoAplicado = useRef(false);
 
   useEffect(() => {
@@ -506,7 +508,10 @@ export default function FinanceiroScreen({ navigation }: Props) {
       />
 
       <Fab
-        onPress={() => navigation.navigate('ContaForm', { contaId: null, tipoPreset: tipo })}
+        onPress={() => {
+          if (bloqueadoAgora()) return;
+          navigation.navigate('ContaForm', { contaId: null, tipoPreset: tipo });
+        }}
       />
 
       <FiltrosSheet
